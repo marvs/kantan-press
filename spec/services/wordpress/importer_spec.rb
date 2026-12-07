@@ -9,6 +9,67 @@ RSpec.describe Wordpress::Importer do
     described_class.new(path: fixture, **options).call
   end
 
+  # A hand-written export, for cases the sample fixture does not cover.
+  def import_export(body)
+    @export_dir ||= Pathname.new(Dir.mktmpdir("kantan-wxr"))
+    path = @export_dir.join("export.xml")
+    path.write(<<~XML)
+      <?xml version="1.0" encoding="UTF-8" ?>
+      <rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"
+           xmlns:content="http://purl.org/rss/1.0/modules/content/"
+           xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wp="http://wordpress.org/export/1.2/">
+      <channel>
+        <wp:base_blog_url>https://techandfi.com</wp:base_blog_url>
+        #{body}
+      </channel>
+      </rss>
+    XML
+    described_class.new(path: path.to_s).call
+  end
+
+  after { FileUtils.remove_entry(@export_dir, true) if @export_dir }
+
+  def post_item(id:, slug:, link: "https://techandfi.com/#{slug}/", comments: "", content: "<p>Body of #{slug}.</p>")
+    <<~XML
+      <item>
+        <title><![CDATA[Post #{slug}]]></title>
+        <link>#{link}</link>
+        <content:encoded><![CDATA[#{content}]]></content:encoded>
+        <wp:post_id>#{id}</wp:post_id>
+        <wp:post_date_gmt><![CDATA[2026-05-27 14:51:27]]></wp:post_date_gmt>
+        <wp:post_name><![CDATA[#{slug}]]></wp:post_name>
+        <wp:status><![CDATA[publish]]></wp:status>
+        <wp:post_type><![CDATA[post]]></wp:post_type>
+        #{comments}
+      </item>
+    XML
+  end
+
+  def comment_item(id:, content:)
+    <<~XML
+      <wp:comment>
+        <wp:comment_id>#{id}</wp:comment_id>
+        <wp:comment_author><![CDATA[Reader]]></wp:comment_author>
+        <wp:comment_date_gmt><![CDATA[2026-05-28 00:00:00]]></wp:comment_date_gmt>
+        <wp:comment_content><![CDATA[#{content}]]></wp:comment_content>
+        <wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+        <wp:comment_parent>0</wp:comment_parent>
+      </wp:comment>
+    XML
+  end
+
+  def attachment_item(id:, url:)
+    <<~XML
+      <item>
+        <title><![CDATA[#{File.basename(url, ".*")}]]></title>
+        <wp:post_id>#{id}</wp:post_id>
+        <wp:post_type><![CDATA[attachment]]></wp:post_type>
+        <wp:status><![CDATA[inherit]]></wp:status>
+        <wp:attachment_url><![CDATA[#{url}]]></wp:attachment_url>
+      </item>
+    XML
+  end
+
   describe "taxonomies" do
     it "imports categories and links nested ones to their parent" do
       import
@@ -140,6 +201,59 @@ RSpec.describe Wordpress::Importer do
 
     it "enqueues one fetch job per registered image" do
       expect(Wordpress::FetchMediaJob).to have_been_enqueued.exactly(MediaItem.count).times
+    end
+  end
+
+  # Modelled on the real techandfi export: WordPress kept the accented
+  # letters in this upload's filename, so the attachment URL and the image
+  # block in the post body both carry raw UTF-8.
+  describe "an upload whose filename has non-ASCII characters" do
+    let(:full_size) { "https://techandfi.com/wp-content/uploads/2020/12/pexels-gantas-vaičiulėnas-4323761.jpg" }
+    let(:resized) { "https://techandfi.com/wp-content/uploads/2020/12/pexels-gantas-vaičiulėnas-4323761-683x1024.jpg" }
+    let(:block) do
+      %(<!-- wp:image {"id":1506} -->\n<figure class="wp-block-image"><img src="#{resized}" alt="" class="wp-image-1506"/>) +
+        %(<figcaption>Is this you?</figcaption></figure>\n<!-- /wp:image -->)
+    end
+
+    def import_it
+      import_export(attachment_item(id: 1506, url: full_size) + post_item(id: 1, slug: "your-truth", content: block))
+    end
+
+    it "registers the attachment and the size the post uses, under their real filenames" do
+      import_it
+
+      expect(MediaItem.pluck(:key)).to contain_exactly(
+        "wp-content/uploads/2020/12/pexels-gantas-vaičiulėnas-4323761.jpg",
+        "wp-content/uploads/2020/12/pexels-gantas-vaičiulėnas-4323761-683x1024.jpg"
+      )
+      expect(MediaItem.find_by(wp_attachment_id: 1506).source_url).to eq(full_size)
+    end
+
+    it "queues both for download" do
+      import_it
+
+      expect(Wordpress::FetchMediaJob).to have_been_enqueued.exactly(2).times
+    end
+
+    it "moves the image off the old site, changing nothing but the host" do
+      import_it
+
+      expect(Post.find_by(slug: "your-truth").content).to eq(block.sub("https://techandfi.com", "/media"))
+    end
+
+    it "reports no errors" do
+      expect(import_it[:errors]).to be_empty
+    end
+
+    # The two spellings are the same file, so a re-run over an export that
+    # has either one must find the row it already made.
+    it "treats the percent-encoded spelling as the same image" do
+      import_it
+      encoded = resized.sub("vaičiulėnas", "vai%C4%8Diul%C4%97nas")
+
+      import_export(post_item(id: 2, slug: "encoded", content: %(<img src="#{encoded}">)))
+
+      expect(MediaItem.count).to eq(2)
     end
   end
 
@@ -299,6 +413,85 @@ RSpec.describe Wordpress::Importer do
       expect(result[:stats]["categories"]["created"]).to eq(3)
       expect(result[:stats]["comments"]["created"]).to eq(3)
       expect(result[:errors]).to be_empty
+    end
+  end
+
+  # A real export is years of data from plugins and hand edits. One bad record
+  # must cost that record only: it is reported, and everything else imports.
+  describe "when part of the export is bad" do
+    it "reports a category it cannot save and imports the rest" do
+      result = import_export(<<~XML)
+        <wp:category><wp:term_id>3</wp:term_id><wp:category_nicename><![CDATA[ai]]></wp:category_nicename><wp:cat_name><![CDATA[AI]]></wp:cat_name></wp:category>
+        <wp:category><wp:term_id>4</wp:term_id><wp:category_nicename><![CDATA[Not_A_Slug]]></wp:category_nicename><wp:cat_name><![CDATA[Bad]]></wp:cat_name></wp:category>
+        #{post_item(id: 1, slug: 'still-imported')}
+      XML
+
+      expect(Category.pluck(:slug)).to eq([ "ai" ])
+      expect(result[:stats]["categories"]).to include("created" => 1, "failed" => 1)
+      expect(result[:errors]).to contain_exactly(a_string_starting_with("category Not_A_Slug: ActiveRecord::RecordInvalid"))
+      expect(Post.pluck(:slug)).to eq([ "still-imported" ])
+    end
+
+    it "reports a tag it cannot save and imports the rest" do
+      result = import_export(<<~XML)
+        <wp:tag><wp:term_id>21</wp:term_id><wp:tag_slug><![CDATA[llm]]></wp:tag_slug><wp:tag_name><![CDATA[LLM]]></wp:tag_name></wp:tag>
+        <wp:tag><wp:term_id>22</wp:term_id><wp:tag_slug><![CDATA[Bad Tag]]></wp:tag_slug><wp:tag_name><![CDATA[Bad]]></wp:tag_name></wp:tag>
+      XML
+
+      expect(Tag.pluck(:slug)).to eq([ "llm" ])
+      expect(result[:stats]["tags"]).to include("created" => 1, "failed" => 1)
+      expect(result[:errors]).to contain_exactly(a_string_starting_with("tag Bad Tag:"))
+    end
+
+    it "reports a post it cannot save and carries on with the next one" do
+      result = import_export(post_item(id: 1, slug: "Bad_Slug") + post_item(id: 2, slug: "good-post"))
+
+      expect(Post.pluck(:slug)).to eq([ "good-post" ])
+      expect(result[:stats]["posts"]).to include("created" => 1, "failed" => 1)
+      expect(result[:errors]).to contain_exactly(a_string_starting_with("post Bad_Slug: ActiveRecord::RecordInvalid"))
+    end
+
+    it "reports a comment it cannot save and keeps the post and its other comments" do
+      comments = comment_item(id: 50, content: "") + comment_item(id: 51, content: "Good point.")
+
+      result = import_export(post_item(id: 1, slug: "commented", comments: comments))
+
+      expect(Post.find_by(slug: "commented").comments.pluck(:content)).to eq([ "Good point." ])
+      expect(result[:stats]["comments"]).to include("created" => 1, "failed" => 1)
+      expect(result[:errors]).to contain_exactly(a_string_starting_with("comment 50 on commented:"))
+    end
+
+    it "reports an attachment it cannot register and still imports the posts" do
+      allow(MediaItem).to receive(:find_or_initialize_by).and_raise(ActiveRecord::StatementInvalid, "disk I/O error")
+
+      result = import_export(
+        attachment_item(id: 900, url: "https://techandfi.com/wp-content/uploads/2026/05/photo.png") +
+        post_item(id: 1, slug: "text-only")
+      )
+
+      expect(result[:stats]["media"]).to include("failed" => 1)
+      expect(result[:errors]).to contain_exactly(
+        "attachment https://techandfi.com/wp-content/uploads/2026/05/photo.png: ActiveRecord::StatementInvalid disk I/O error"
+      )
+      expect(Post.pluck(:slug)).to eq([ "text-only" ])
+    end
+
+    it "skips the redirect for an old permalink it cannot parse, and imports the post" do
+      result = import_export(post_item(id: 1, slug: "odd-link", link: "https://techandfi.com/2016/12/has a space/"))
+
+      expect(Post.pluck(:slug)).to eq([ "odd-link" ])
+      expect(Redirect.count).to eq(0)
+      expect(result[:errors]).to be_empty
+    end
+
+    it "reports a redirect it cannot save without failing the post" do
+      allow(Redirect).to receive(:find_or_initialize_by).and_raise(ActiveRecord::RecordNotUnique, "UNIQUE constraint failed")
+
+      result = import_export(post_item(id: 1, slug: "moved", link: "https://techandfi.com/2016/12/moved/"))
+
+      expect(Post.pluck(:slug)).to eq([ "moved" ])
+      expect(result[:stats]["posts"]).to include("created" => 1)
+      expect(result[:errors]).to contain_exactly(a_string_starting_with("redirect for moved: ActiveRecord::RecordNotUnique"))
     end
   end
 end

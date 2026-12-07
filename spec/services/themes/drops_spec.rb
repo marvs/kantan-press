@@ -127,6 +127,12 @@ RSpec.describe "theme drops" do
       expect(render("{{ comment.author_url }}", "comment" => described_class.new(comment)))
         .to eq("https://example.com/me")
     end
+
+    it "drops an author URL that does not parse" do
+      comment = create(:comment, author_url: "http://exa mple.com/<b>")
+
+      expect(render("{{ comment.author_url }}", "comment" => described_class.new(comment))).to eq("")
+    end
   end
 
   describe Themes::Drops::SiteDrop do
@@ -218,6 +224,41 @@ RSpec.describe "theme drops" do
       allow(KantanPress::Config).to receive(:site_title).and_return("<b>Blog</b>")
 
       expect(render("{{ site.title }}", "site" => described_class.new)).to eq("&lt;b&gt;Blog&lt;/b&gt;")
+    end
+
+    it "lists published pages by title, leaving out drafts and posts" do
+      create(:post, :page, title: "Now")
+      create(:post, :page, title: "About")
+      create(:post, :page, :draft, title: "Secret plans")
+      create(:post, title: "Not a page")
+
+      output = render("{% for p in site.pages %}[{{ p.title }}]{% endfor %}", "site" => described_class.new)
+
+      expect(output).to eq("[About][Now]")
+    end
+  end
+
+  # post.categories and post.tags hand over plain rows, without the count that
+  # site.categories selects alongside them, so the drop counts for itself.
+  describe "a term reached other than through site" do
+    def create_posts_in_every_state(**terms)
+      create(:post, **terms)
+      create(:post, :draft, **terms)
+      create(:post, :scheduled, **terms)
+    end
+
+    it "counts only the live posts in a category" do
+      category = create(:category)
+      create_posts_in_every_state(categories: [ category ])
+
+      expect(Themes::Drops::CategoryDrop.new(category).post_count).to eq(1)
+    end
+
+    it "counts only the live posts with a tag" do
+      tag = create(:tag)
+      create_posts_in_every_state(tags: [ tag ])
+
+      expect(Themes::Drops::TagDrop.new(tag).post_count).to eq(1)
     end
   end
 

@@ -53,6 +53,86 @@ RSpec.describe "Admin::Imports" do
     expect(response.body).to include("Completed")
   end
 
+  # A hand-made POST can send a plain string where the form sends a file.
+  it "rejects a file field that is not a file" do
+    expect { post admin_imports_path, params: { file: "not-a-file.xml" } }.not_to change(Import, :count)
+
+    expect(response).to redirect_to(new_admin_import_path)
+  end
+
+  it "keeps only a safe basename of the uploaded filename" do
+    post admin_imports_path, params: {
+      file: Rack::Test::UploadedFile.new(fixture, "text/xml", original_filename: "../../my export (1).xml")
+    }
+
+    stored = Pathname.new(Import.last.source_path)
+    expect(stored.dirname).to eq(upload_dir)
+    expect(stored.basename.to_s).to match(/\A\d+-my_export__1_\.xml\z/)
+  end
+
+  describe "GET /admin/imports" do
+    it "lists past imports with what each one created" do
+      create_import(filename: "techandfi.xml", status: :completed,
+                    stats: { "posts" => { "created" => 4 }, "tags" => { "created" => 0, "existing" => 2 } })
+
+      get admin_imports_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("techandfi.xml", "Completed", "4 posts")
+      expect(response.body).not_to include("0 tags")
+    end
+
+    it "says so when a re-run created nothing new" do
+      create_import(status: :completed, stats: { "posts" => { "existing" => 4 } })
+
+      get admin_imports_path
+
+      expect(response.body).to include("nothing new")
+    end
+
+    it "points at the upload form when nothing has been imported" do
+      get admin_imports_path
+
+      expect(response.body).to include("Nothing imported yet")
+    end
+  end
+
+  describe "GET /admin/imports/new" do
+    it "shows the upload form" do
+      get new_admin_import_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Start import", %(type="file"))
+    end
+  end
+
+  describe "GET /admin/imports/:id" do
+    it "tells a queued import how to get a worker" do
+      get admin_import_path(create_import(status: :pending))
+
+      expect(response.body).to include("Queued", "bin/jobs")
+    end
+
+    it "shows a running import as running" do
+      get admin_import_path(create_import(status: :running, started_at: Time.current))
+
+      expect(response.body).to include("Running")
+    end
+
+    it "shows the error log of a failed import" do
+      import = create_import(status: :failed, error_log: "Nokogiri::XML::SyntaxError: bad export",
+                             started_at: 3.seconds.ago, finished_at: Time.current)
+
+      get admin_import_path(import)
+
+      expect(response.body).to include("Failed", "Errors", "Nokogiri::XML::SyntaxError: bad export", "finished in")
+    end
+  end
+
+  def create_import(**attributes)
+    Import.create!({ filename: "export.xml", source_path: upload_dir.join("export.xml").to_s }.merge(attributes))
+  end
+
   after do
     FileUtils.rm_rf(upload_dir)
   end
@@ -69,6 +149,46 @@ RSpec.describe "Admin::MediaItems" do
     get admin_media_items_path
 
     expect(response.body).to include("Stored", "Failed", "Pending")
+  end
+
+  it "filters the list by status" do
+    create(:media_item, :stored, key: "wp-content/uploads/2026/05/kept.png")
+    create(:media_item, :failed, key: "wp-content/uploads/2026/05/broken.png")
+
+    get admin_media_items_path(status: "failed")
+
+    expect(response.body).to include("broken.png")
+    expect(response.body).not_to include("kept.png")
+  end
+
+  it "ignores a status filter it does not know" do
+    create(:media_item, :stored, key: "wp-content/uploads/2026/05/kept.png")
+
+    get admin_media_items_path(status: "bogus")
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("kept.png")
+  end
+
+  # A pending row was never uploaded, so there is nothing in the store to
+  # remove.
+  it "does not touch the store when deleting an image that was never stored" do
+    item = create(:media_item)
+    allow(ObjectStore.current).to receive(:delete)
+
+    delete admin_media_item_path(item)
+
+    expect(ObjectStore.current).not_to have_received(:delete)
+    expect(MediaItem.exists?(item.id)).to be(false)
+  end
+
+  it "clears a deleted image from the post that featured it" do
+    item = create(:media_item, :stored)
+    post_record = create(:post, featured_media_item: item)
+
+    delete admin_media_item_path(item)
+
+    expect(post_record.reload.featured_media_item_id).to be_nil
   end
 
   it "re-queues a single failed image" do

@@ -113,6 +113,25 @@ RSpec.describe "the block editor" do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
+    it "rejects a file field that is not a file" do
+      post upload_admin_media_items_path, params: { file: "photo.png" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to eq("No file was received.")
+    end
+
+    # The editor shows the error text in the image block, so a bucket failure
+    # has to come back as JSON the block can read, not as an HTML error page.
+    it "reports a storage failure as a bad gateway with the reason" do
+      allow(ObjectStore.current).to receive(:upload).and_raise(ObjectStore::UploadError, "failed to upload x: AccessDenied")
+
+      post upload_admin_media_items_path, params: { file: png_upload }
+
+      expect(response).to have_http_status(:bad_gateway)
+      expect(response.parsed_body["error"]).to include("AccessDenied")
+      expect(MediaItem.count).to eq(0)
+    end
+
     it "requires a signed-in user" do
       delete session_path
       post upload_admin_media_items_path, params: { file: png_upload }

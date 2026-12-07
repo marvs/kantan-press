@@ -12,7 +12,11 @@ module Admin
 
     def create
       upload = params[:file]
-      return redirect_to(new_admin_import_path, alert: "Choose a WXR export file first.") if upload.blank?
+      # A hand-made POST can send a plain string as "file"; only an uploaded
+      # file has a name and a tempfile to copy.
+      unless upload.respond_to?(:original_filename)
+        return redirect_to(new_admin_import_path, alert: "Choose a WXR export file first.")
+      end
 
       import = Import.create!(
         filename: upload.original_filename,

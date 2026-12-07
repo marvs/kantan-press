@@ -39,6 +39,24 @@ RSpec.describe Themes::Installer do
       expect(uploaded_root.join("downloaded", "theme.json")).to be_file
     end
 
+    # `zip -r` and GitHub's downloads list each directory as an entry of its
+    # own, ahead of the files in it; build_theme_zip only writes files.
+    it "installs an archive that lists its directories as entries" do
+      path = Pathname.new(theme_tmpdir).join("with-dirs.zip")
+      Zip::File.open(path.to_s, create: true) do |zip|
+        %w[templates assets assets/fonts].each { |dir| zip.mkdir(dir) }
+        zip_entries_for(slug: "downloaded").each do |name, contents|
+          zip.get_output_stream(name) { |io| io.write(contents) }
+        end
+      end
+
+      result = described_class.call(path)
+
+      expect(result).to be_success
+      expect(uploaded_root.join("downloaded", "assets", "fonts")).to be_directory
+      expect(uploaded_root.join("downloaded", "templates", "post.liquid")).to be_file
+    end
+
     it "ignores the junk macOS puts in a zip" do
       entries = zip_entries_for(slug: "downloaded").merge(
         "__MACOSX/._theme.json" => "junk",
@@ -206,19 +224,27 @@ RSpec.describe Themes::Installer do
     end
 
     it "puts the old theme back when the final move fails" do
+      target = uploaded_root.join("downloaded")
       fail_move = false
+      moves = []
       allow(FileUtils).to receive(:mv).and_wrap_original do |original, source, dest, **options|
-        raise Errno::ENOSPC if fail_move && File.basename(source.to_s) == "downloaded"
+        moves << [ File.basename(source.to_s), dest.to_s ]
+        # Only the last step: the staged copy going into place. Failing any
+        # earlier move would stop the install before the old theme was moved
+        # aside, and the rollback would never run.
+        raise Errno::ENOSPC if fail_move && File.basename(source.to_s) == "downloaded" && dest.to_s == target.to_s
 
         original.call(source, dest, **options)
       end
 
       install(zip_entries_for(slug: "downloaded", manifest: { "version" => "1.0.0" }))
       fail_move = true
+      moves.clear
 
       result = install(zip_entries_for(slug: "downloaded", manifest: { "version" => "2.0.0" }), overwrite: true)
 
       expect(result).not_to be_success
+      expect(moves.last).to eq([ "previous", target.to_s ])
       expect(Themes::Registry.find("downloaded").version).to eq("1.0.0")
     end
 

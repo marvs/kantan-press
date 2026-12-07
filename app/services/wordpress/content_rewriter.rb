@@ -52,16 +52,19 @@ module Wordpress
         legacy_hosts.include?(host_of(url))
       end
 
+      # EncodedUrl rather than URI.parse: an upload whose filename has accented
+      # letters is written into content raw, and URI.parse refuses it, which
+      # left the image on the old host and never downloaded it.
       def host_of(url)
-        URI.parse(url.to_s).host&.downcase&.delete_prefix("www.")
+        KantanPress::EncodedUrl.call(url).host&.downcase&.delete_prefix("www.")
       rescue URI::InvalidURIError
         nil
       end
 
-      def path_of(url)
-        URI.parse(url).path
-      rescue URI::InvalidURIError
-        url
-      end
+      # The path as written, up to any query or fragment, so the host is the
+      # only thing a rewrite changes. URI#path would come back percent-encoded
+      # for a non-ASCII filename. Only called on a UPLOAD_URL match, so the
+      # pattern always finds a path.
+      def path_of(url) = url[%r{\Ahttps?://[^/]+(/[^?#]*)}i, 1]
   end
 end

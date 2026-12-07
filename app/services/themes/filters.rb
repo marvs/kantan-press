@@ -17,7 +17,9 @@ module Themes
     def post_url(slug) = routes.post_path(slug.to_s)
     def category_url(slug) = routes.category_path(slug.to_s)
     def tag_url(slug) = routes.tag_path(slug.to_s)
-    def feed_url = routes.feed_path
+    # Liquid always passes the piped value as the first argument, even to a
+    # filter that has no use for it, so this must accept one.
+    def feed_url(_input = nil) = routes.feed_path
 
     def archive_url(year, month)
       routes.archive_path(year: year, month: format("%02d", month.to_i))

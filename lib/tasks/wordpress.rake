@@ -14,7 +14,7 @@ namespace :wordpress do
 
     result = Wordpress::Importer.new(
       path: path,
-      legacy_site_url: ENV["KANTAN_LEGACY_SITE_URL"],
+      legacy_site_url: KantanPress::Config.legacy_site_url,
       author: User.first
     ).call
 
@@ -71,7 +71,8 @@ namespace :wordpress do
   task media_status: :environment do
     MediaItem.group(:status).count.sort.each { |status, count| puts format("  %-8s %d", status, count) }
 
-    failed = MediaItem.failed.limit(10)
+    # A failed fetch updates the row, so updated_at is when it last failed.
+    failed = MediaItem.failed.order(updated_at: :desc).limit(10)
     if failed.any?
       puts "\n  most recent failures:"
       failed.each { |item| puts "    #{item.key}: #{item.fetch_error}" }

@@ -149,6 +149,23 @@ RSpec.describe Themes::Renderer do
       expect(described_class.call(bundle: theme, template: "post")).to eq("/hello /category/ai /tag/llm")
     end
 
+    # WordPress links months as /2026/07/; a theme passing the month number
+    # straight from a date filter must land on the same URL.
+    it "builds a monthly archive url with a two-digit month" do
+      theme = bundle(templates: {
+        "layout" => "{{ content_for_layout }}",
+        "post" => "{{ 2026 | archive_url: 7 }} {{ '2026' | archive_url: '11' }}"
+      })
+
+      expect(described_class.call(bundle: theme, template: "post")).to eq("/2026/07 /2026/11")
+    end
+
+    it "builds the feed url" do
+      theme = bundle(templates: { "layout" => "{{ content_for_layout }}", "post" => "{{ '' | feed_url }}" })
+
+      expect(described_class.call(bundle: theme, template: "post")).to eq("/feed")
+    end
+
     it "formats a word count with thousands separators" do
       theme = bundle(templates: { "layout" => "{{ content_for_layout }}", "post" => "{{ 1337 | number_with_delimiter }}" })
 
