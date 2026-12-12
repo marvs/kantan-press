@@ -378,6 +378,14 @@ RSpec.describe "the Independent theme" do
       expect(response.body).to include(".entry-content { font-size: inherit; }")
     end
 
+    # Imported posts use h3 for their top-level sections. At the browser's
+    # default 1.17em it stood barely 3px above the body copy.
+    it "sizes an h3 in a post so a section break stands out from the body copy" do
+      get "/themes/independent/assets/theme.css"
+
+      expect(response.body).to include(".entry-content h3 { font-size: 1.35em; }")
+    end
+
     it "widens the reading column on desktop" do
       get "/themes/independent/assets/theme.css"
 

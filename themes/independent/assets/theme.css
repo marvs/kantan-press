@@ -529,6 +529,11 @@ h1, h2, h3, h4, h5, h6 {
   margin: 2rem 0 0.6rem;
 }
 
+/* Imported posts use h3 for their top-level sections, often with no h2 above
+   them. The browser default of 1.17em put them barely above the body copy.
+   Ems, so they follow the body's step up at 518px; still under an h2's 1.5em. */
+.entry-content h3 { font-size: 1.35em; }
+
 .entry-content a { text-decoration: underline; text-underline-offset: 2px; }
 
 .entry-content pre,
