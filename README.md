@@ -122,6 +122,24 @@ Copy `.env.example`. Every value can live in ENV or in Rails credentials under
 Nothing in the storage layer is R2-specific — S3 and Spaces work with the same
 settings, so switching providers is an endpoint change plus an `rclone sync`.
 
+## Deploying
+
+`config/deploy.yml` is a template with placeholder values. Keep your own server
+address, domain and settings out of it: put them in a
+[Kamal destination](https://kamal-deploy.org/docs/configuration/overview/)
+file, which git ignores, and Kamal merges it over the template.
+
+```bash
+# config/deploy.production.yml   servers, proxy host, env.clear values
+# .kamal/secrets.production      secret lookups, read instead of .kamal/secrets
+bin/kamal setup -d production    # first time: installs Docker on the server
+bin/kamal deploy -d production
+```
+
+Kamal builds the image from the last commit, so commit a change before you
+deploy it. Production assumes TLS ends at kamal-proxy (`assume_ssl`,
+`force_ssl`), so give the proxy `ssl: true` or a certificate.
+
 ## Layout
 
 ```

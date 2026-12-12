@@ -44,6 +44,13 @@
 # Ignore master key for decrypting credentials and more.
 /config/master.key
 
+# A real deployment's server address, domain, admin email and secret lookups.
+# config/deploy.yml stays a generic template; Kamal merges a destination file
+# over it with `bin/kamal deploy -d <destination>`, and reads
+# .kamal/secrets.<destination> instead of .kamal/secrets.
+/config/deploy.*.yml
+/.kamal/secrets.*
+
 # Vite Ruby
 /public/vite*
 node_modules
