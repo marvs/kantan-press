@@ -1,6 +1,12 @@
 Rails.application.routes.draw do
   resource :session
 
+  # A short address for the sign-in page. A redirect rather than a second route
+  # to sessions#new, so the form keeps one address — a failed sign-in returns to
+  # /session/new anyway. Above the catch-all, so a post can no longer take the
+  # slug "login".
+  get "login", to: redirect("/session/new")
+
   namespace :admin do
     root to: "posts#index"
 
@@ -27,6 +33,14 @@ Rails.application.routes.draw do
     resources :comments, only: [ :index, :update, :destroy ]
 
     resource :settings, only: [ :show, :update ]
+
+    # The signed-in user's own account. update saves the display name; the
+    # email and the password each have an action of their own because each
+    # asks for the current password and does something different on success.
+    resource :profile, only: [ :show, :update ] do
+      patch :email
+      patch :password
+    end
 
     # Its own resource rather than another settings field: a file upload needs
     # a multipart form of its own, and removal needs a verb the settings form

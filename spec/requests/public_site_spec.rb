@@ -139,5 +139,17 @@ RSpec.describe "the public site" do
       expect(response.media_type).to eq("application/atom+xml")
       expect(response.body).to include("In the feed")
     end
+
+    # The feed is public, and the author's email is their sign-in name. It
+    # shows the same byline as the theme instead.
+    it "names the author by their byline, never by their email address" do
+      author = create(:user, email_address: "marvin@example.com", display_name: "Marvin Baltazar")
+      create(:post, author: author)
+
+      get feed_path
+
+      expect(response.body).to include("<name>Marvin Baltazar</name>")
+      expect(response.body).not_to include("marvin@example.com")
+    end
   end
 end

@@ -96,6 +96,22 @@ RSpec.describe "theme drops" do
       expect(render("{{ post.page }}", "post" => described_class.new(post))).to eq("false")
     end
 
+    describe "author_name" do
+      it "is the author's display name, escaped" do
+        author = create(:user, display_name: "<b>Marvin</b>")
+
+        expect(render("{{ post.author_name }}", "post" => described_class.new(create(:post, author: author))))
+          .to eq("&lt;b&gt;Marvin&lt;/b&gt;")
+      end
+
+      it "falls back to the part of the email before the @, never the whole address" do
+        author = create(:user, email_address: "marvin@example.com", display_name: nil)
+
+        expect(render("{{ post.author_name }}", "post" => described_class.new(create(:post, author: author))))
+          .to eq("marvin")
+      end
+    end
+
     it "does not expose the underlying record or anything undeclared" do
       drop = described_class.new(post)
 

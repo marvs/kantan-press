@@ -41,7 +41,9 @@ bin/rails db:seed              # create the first admin user (prints a password)
 bin/rails server
 ```
 
-Sign in at `/session/new`, then go to `/admin`.
+Sign in at `/login`, then change the generated password under **Admin →
+Profile**. There is no reset by email, so keep it in a password manager. The
+Profile page also sets the display name your posts are credited to.
 
 With no configuration, media is written to `public/media` and served from
 `/media`, so the importer works out of the box.

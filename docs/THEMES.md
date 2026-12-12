@@ -138,7 +138,7 @@ Given to `post.liquid` and `page.liquid`, and looped over as `posts` in
 | `post.excerpt_html` | **Raw.** The hand-written excerpt if there is one |
 | `post.published_at`, `post.updated_at` | Times — use the `date` filter |
 | `post.word_count` | Integer |
-| `post.author_name` | May be blank on imported posts |
+| `post.author_name` | The author's display name from Admin → Profile, else the part of their email before the `@`. Never the whole address. May be blank on imported posts |
 | `post.categories`, `post.tags` | Each has `name`, `slug`, `url` |
 | `post.featured_image` | Nil unless the image is stored; else `url`, `alt`, `title`, `caption`, `width`, `height` |
 | `post.comments`, `post.comment_count` | Approved comments only |
