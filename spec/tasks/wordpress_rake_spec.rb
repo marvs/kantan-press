@@ -124,6 +124,70 @@ RSpec.describe "wordpress rake tasks" do
     end
   end
 
+  describe "wordpress:rewrite_links" do
+    def linking_post(slug)
+      create(:post, slug: slug, content: %(<a href="https://techandfi.com/about/">about</a>))
+    end
+
+    before { allow(KantanPress::Config).to receive(:legacy_site_url).and_return("https://techandfi.com") }
+
+    # With no old host there is nothing to look for, and "no links found"
+    # would be a misleading all-clear.
+    it "refuses to run without the old site's address" do
+      allow(KantanPress::Config).to receive(:legacy_site_url).and_return(nil)
+
+      run = run_task("wordpress:rewrite_links")
+
+      expect(run.aborted).to include("KANTAN_LEGACY_SITE_URL is not set")
+    end
+
+    # A bare "techandfi.com" has no host to compare links against, so every
+    # post would look clean.
+    it "refuses an address it cannot find a host in" do
+      allow(KantanPress::Config).to receive(:legacy_site_url).and_return("techandfi.com")
+
+      run = run_task("wordpress:rewrite_links")
+
+      expect(run.aborted).to include("must be a full address such as https://techandfi.com")
+    end
+
+    it "says so when no post links to the old site" do
+      create(:post)
+
+      run = run_task("wordpress:rewrite_links")
+
+      expect(run.out).to include("Checking 1 post(s) for links to techandfi.com", "none link to the old site.")
+    end
+
+    it "lists the posts it would change, and changes nothing" do
+      post = linking_post("index-funds")
+
+      run = run_task("wordpress:rewrite_links")
+
+      expect(run.out).to include("1 of 1 post(s) link to the old site:", "    index-funds",
+                                 "rake wordpress:rewrite_links[apply]")
+      expect(post.reload.content).to include("https://techandfi.com/about/")
+    end
+
+    it "rewrites the links when asked to apply" do
+      post = linking_post("index-funds")
+
+      run = run_task("wordpress:rewrite_links", "apply")
+
+      expect(run.out).to include("Rewrote the links in 1 post(s).")
+      expect(post.reload.content).to eq(%(<a href="/about/">about</a>))
+    end
+
+    it "lists the first twenty posts and says there were more" do
+      21.times { |n| linking_post(format("post-%02d", n)) }
+
+      run = run_task("wordpress:rewrite_links")
+
+      expect(run.out).to include("21 of 21 post(s)", "    ...")
+      expect(run.out.scan("    post-").size).to eq(20)
+    end
+  end
+
   describe "wordpress:media_status" do
     it "counts images by status" do
       create_list(:media_item, 2, :stored)

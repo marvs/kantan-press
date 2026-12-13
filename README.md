@@ -66,6 +66,7 @@ does not block, and individual failures retry on their own.
 bin/rails wordpress:media_status   # how many stored / pending / failed
 bin/rails wordpress:retry_media    # re-queue anything not yet stored
 bin/rails wordpress:verify_media   # check every "stored" image is really in the bucket
+bin/rails wordpress:rewrite_links  # list posts whose links still name the old domain
 ```
 
 Re-running the same export updates records in place — it matches on WordPress
@@ -86,6 +87,7 @@ IDs rather than creating duplicates.
 | Comments | Including reply threading and the approval flag |
 | Permalinks | A 301 is recorded whenever the old path differs from the new slug |
 | `/?p=123` | Resolved via the retained WordPress post ID |
+| Links between posts | Made local (`/slug/`), and sent straight to a recorded permalink redirect |
 
 ### The one rule that matters for images
 
@@ -104,6 +106,19 @@ That host is `KANTAN_MEDIA_BASE_URL`, and it should always be a domain **you**
 control (`cdn.example.com`), never the raw bucket endpoint. Repointing a CDN
 then costs a DNS change instead of another pass over every post.
 
+### Moving to a new domain
+
+Links from one post to another lose the old host and become local paths, so
+they keep working wherever the site is served. Imports from before this change
+still name the old domain; `bin/rails wordpress:rewrite_links` lists them, and
+`bin/rails "wordpress:rewrite_links[apply]"` rewrites them. Both read
+`KANTAN_LEGACY_SITE_URL`.
+
+Redirect the old domain itself at your DNS or CDN with a 301 that keeps the
+path. Then submit `/sitemap.xml` on the new domain in Google Search Console.
+The sitemap lists the home page and every published post and page, using the
+domain the site is served on.
+
 ## Configuration
 
 Copy `.env.example`. Every value can live in ENV or in Rails credentials under
@@ -114,7 +129,7 @@ Copy `.env.example`. Every value can live in ENV or in Rails credentials under
 | `KANTAN_SITE_TITLE` | Site name themes render; defaults to "Kantan Press". Admin → Settings overrides it |
 | `KANTAN_SITE_DESCRIPTION` | Optional tagline under the site name. Admin → Settings overrides it |
 | `KANTAN_MEDIA_BASE_URL` | Host written into post content for images |
-| `KANTAN_LEGACY_SITE_URL` | Old site host; read from the export when unset |
+| `KANTAN_LEGACY_SITE_URL` | Old site address, with its scheme (`https://techandfi.com`); read from the export when unset |
 | `KANTAN_STORAGE_BACKEND` | `disk` or `s3`; inferred from the S3 settings |
 | `KANTAN_S3_ENDPOINT` | R2: `https://<account>.r2.cloudflarestorage.com` |
 | `KANTAN_S3_BUCKET` | |

@@ -67,6 +67,44 @@ namespace :wordpress do
     end
   end
 
+  desc "Point links between posts at this site instead of the old domain: rake wordpress:rewrite_links[apply]"
+  task :rewrite_links, [ :apply ] => :environment do |_task, args|
+    apply = args[:apply].to_s == "apply"
+    legacy_site_url = KantanPress::Config.legacy_site_url
+
+    # The import can read the old address out of the export file; this task
+    # has no file, so the setting is the only source.
+    if legacy_site_url.blank?
+      abort "KANTAN_LEGACY_SITE_URL is not set — there is no old site address to look for."
+    end
+
+    # The hosts exactly as the rewriter will compare them. A value with no
+    # scheme ("techandfi.com") parses to no host at all, and the run would
+    # then report every post as clean.
+    hosts = Wordpress::ContentRewriter.new(legacy_site_url: legacy_site_url).legacy_hosts
+    if hosts.empty?
+      abort "KANTAN_LEGACY_SITE_URL must be a full address such as https://techandfi.com, not #{legacy_site_url.inspect}."
+    end
+
+    puts "Checking #{Post.count} post(s) for links to #{hosts.join(', ')}..."
+    result = Wordpress::LegacyLinkRewriter.call(legacy_site_url: legacy_site_url, apply: apply)
+
+    if result.changed.empty?
+      puts "  none link to the old site."
+      next
+    end
+
+    puts "  #{result.changed.size} of #{result.checked} post(s) link to the old site:"
+    result.changed.first(20).each { |post| puts "    #{post.slug}" }
+    puts "    ..." if result.changed.size > 20
+
+    if apply
+      puts "\n  Rewrote the links in #{result.changed.size} post(s)."
+    else
+      puts "\n  Re-run as `rake wordpress:rewrite_links[apply]` to rewrite them."
+    end
+  end
+
   desc "Report on media fetch progress"
   task media_status: :environment do
     MediaItem.group(:status).count.sort.each { |status, count| puts format("  %-8s %d", status, count) }

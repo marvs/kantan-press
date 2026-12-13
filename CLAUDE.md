@@ -69,6 +69,12 @@ other commands.
   public wrote (comment bodies) is sanitized.
 - **Public output names a user by `User#byline`, never by `email_address`.** The
   email is the sign-in name; the Atom feed once published it in every entry.
+- **Store a link to the site's own page as a local path** (`/slug/`), never with
+  a host, so a domain move needs no content rewrite. The feed's `xml:base`
+  resolves it. `Wordpress::ContentRewriter#rewrite_links` is the worked example.
+- **To rewrite stored block markup, change values the block reads from its
+  HTML** (an `href`). Leave the JSON in `<!-- wp:… -->` comments alone:
+  Gutenberg marks a block invalid when the JSON and the HTML disagree.
 
 ## Themes
 
@@ -161,6 +167,10 @@ See `docs/THEMES.md` for the theme-author contract and
   the app was pointed at S3. `retry_media` skips such rows because they are not
   `awaiting_fetch`. `bin/rails wordpress:verify_media` is the check;
   `[reset]` queues what it finds.
+- **A rake task that changes data reports by default** and writes only when
+  given an argument (`[reset]`, `[apply]`). A bulk edit runs in one transaction
+  and saves through `update!`, so derived columns such as `content_plain` stay
+  fresh. `wordpress:rewrite_links` is the worked example.
 - **Reading values out of someone else's CSS: keep the media-query context.**
   A base-level declaration is often the small-screen case that a later
   breakpoint overrides.

@@ -144,10 +144,14 @@ RSpec.describe Wordpress::Importer do
       expect(content).to include("<!-- wp:code -->")
     end
 
-    it "leaves article cross-links on the old domain alone" do
+    # The blog can move to a new domain, so a link between its own posts must
+    # not name the old one. The importer has to do this itself, or re-running
+    # an import would put back every link wordpress:rewrite_links fixed.
+    it "points article cross-links on the old domain at the same path on this site" do
       content = Post.find_by(slug: "local-llm-tool-calls").content
 
-      expect(content).to include('href="https://techandfi.com/running-llms-in-intel-laptops/"')
+      expect(content).to include('href="/running-llms-in-intel-laptops/"')
+      expect(content).not_to include('href="https://techandfi.com/running-llms-in-intel-laptops/"')
     end
   end
 

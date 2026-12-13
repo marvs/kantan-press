@@ -1,4 +1,7 @@
-atom_feed do |feed|
+# xml:base because links between posts are local paths ("/slug/"). A reader is
+# meant to resolve them against the feed's own address, but one that shows an
+# entry elsewhere, or mails it, may not know that address.
+atom_feed("xml:base" => root_url) do |feed|
   feed.title("Kantan Press")
   feed.updated(@posts.first&.published_at)
 

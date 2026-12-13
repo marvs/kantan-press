@@ -151,5 +151,15 @@ RSpec.describe "the public site" do
       expect(response.body).to include("<name>Marvin Baltazar</name>")
       expect(response.body).not_to include("marvin@example.com")
     end
+
+    # Links between posts are local paths ("/slug/"). A reader that shows the
+    # entry away from the site, or mails it, needs to know what they are
+    # relative to.
+    it "declares the site's address as the base for relative links" do
+      get feed_path
+
+      base = Nokogiri::XML(response.body).root.attribute_with_ns("base", "http://www.w3.org/XML/1998/namespace")
+      expect(base&.value).to eq("http://www.example.com/")
+    end
   end
 end

@@ -81,6 +81,12 @@ Rails.application.routes.draw do
 
   get "feed", to: "posts#feed", defaults: { format: :atom }, as: :feed
 
+  # The sitemap search engines read. Unlike the routes above it costs no slug:
+  # format: false makes ".xml" part of the literal path, so only /sitemap.xml
+  # matches and /sitemap is still free for a post.
+  get "sitemap.xml", to: "sitemaps#show", as: :sitemap,
+      format: false, defaults: { format: :xml }
+
   # Article search. Above the catch-all like everything else in this section;
   # the cost is that a post can no longer take the slug "search".
   resource :search, only: [ :show ]
