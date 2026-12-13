@@ -288,14 +288,38 @@ h1, h2, h3, h4, h5, h6 {
 
 /* ------------------------------------------------------- header and byline */
 
-/* The masthead. Typographic rather than a hero image: the name set large and
-   left, the tagline under it, and the categories with how much is in each.
-   max-width is in ch so a long site name wraps to a second line and a short one
-   stays on one — the theme cannot know where a given name wants to break. */
+/* The masthead. A full-bleed band in a deep shade of the accent: the same
+   device as a post's cover image, so every page opens on a band whether or not
+   it has a picture. Typographic inside it — the name set large and left, the
+   tagline under it, and the categories with how much is in each.
+
+   The shade is mixed from the accent, so changing the accent setting recolours
+   the band with it. Mixed towards a dark neutral rather than black, so it stays
+   a colour. White text on it is about 8:1 with the default accent, and still
+   about 5:1 if the accent is set to white.
+
+   The hex is what the default accent mixes to, for a browser without
+   color-mix. color-mix goes straight into the declaration, not through a
+   custom property: such a browser drops a declaration it cannot parse and
+   keeps the hex, but a var() it cannot compute makes the background
+   transparent, and the white text with it invisible. */
 .site-header {
-  border-bottom: 1px solid var(--rule);
-  padding: 3.25rem 0 1.25rem;
+  background: #325338;
+  background: color-mix(in oklab, var(--accent) 42%, #161a18);
+  color: #fff;
+  padding: 3.5rem 0 0;
 }
+
+/* The theme has no focus style of its own and relies on the browser's, which
+   is the accent-coloured ring — nearly invisible on the band. */
+.site-header a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* max-width is in ch so a long site name wraps to a second line and a short
+   one stays on one — the theme cannot know where a given name wants to break. */
 
 .site-title {
   margin: 0;
@@ -307,35 +331,45 @@ h1, h2, h3, h4, h5, h6 {
   text-wrap: balance;
 }
 
-.site-title a { color: var(--ink-strong); text-decoration: none; }
-.site-title a:hover { color: var(--accent); }
+/* The accent is the band's own hue, so a hover cannot use it: the name dims
+   instead, as the nav links brighten. */
+.site-title a { color: #fff; text-decoration: none; }
+.site-title a:hover { color: rgba(255, 255, 255, 0.8); }
 
+/* In the body face, so the line reads as the writing's voice rather than as
+   more interface under the name. */
 .site-description {
-  margin: 0.7rem 0 0;
+  margin: 0.8rem 0 0;
   max-width: 42ch;
-  color: var(--ink-soft);
-  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.78);
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  font-style: italic;
 }
 
+/* The categories close the band along its bottom edge, under a faint rule, so
+   the band ends on the way into the site rather than on empty colour. */
 .site-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 1.15rem;
-  margin-top: 1.6rem;
+  margin-top: 2.25rem;
+  padding: 0.95rem 0 1.05rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
   font-size: 0.85rem;
 }
 
-.site-nav a { color: var(--ink-soft); text-decoration: none; }
-.site-nav a:hover { color: var(--accent); }
+.site-nav a { color: rgba(255, 255, 255, 0.8); text-decoration: none; }
+.site-nav a:hover { color: #fff; }
 
 /* Tabular so the numbers do not jitter the words around them. */
 .site-nav__count {
-  color: var(--rule);
+  color: rgba(255, 255, 255, 0.62);
   font-size: 0.76rem;
   font-variant-numeric: tabular-nums;
 }
 
-.site-nav a:hover .site-nav__count { color: var(--accent); }
+.site-nav a:hover .site-nav__count { color: rgba(255, 255, 255, 0.75); }
 
 /* ------------------------------------------------------------ site search */
 
@@ -389,9 +423,9 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* Posts and pages keep a quiet one-line version, so the masthead does not
-   compete with the article's own title. */
-.site-header--compact { padding: 2rem 0 1.1rem; }
-.site-header--compact .site-title { font-size: 1.5rem; letter-spacing: -0.015em; max-width: none; }
+   compete with the article's own title: the same band, cut down to a strip. */
+.site-header--compact { padding: 1.15rem 0; }
+.site-header--compact .site-title { font-size: 1.3rem; letter-spacing: -0.01em; max-width: none; }
 
 /* ------------------------------------------------------------- lead post */
 
