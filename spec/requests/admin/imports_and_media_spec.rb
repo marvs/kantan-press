@@ -107,10 +107,13 @@ RSpec.describe "Admin::Imports" do
   end
 
   describe "GET /admin/imports/:id" do
-    it "tells a queued import how to get a worker" do
+    # It used to say to run bin/jobs, which crashes in development: there the
+    # server runs the jobs itself and there are no Solid Queue tables.
+    it "says a queued import will start on its own" do
       get admin_import_path(create_import(status: :pending))
 
-      expect(response.body).to include("Queued", "bin/jobs")
+      expect(response.body).to include("Queued", "starts in the background")
+      expect(response.body).not_to include("bin/jobs")
     end
 
     it "shows a running import as running" do
@@ -126,6 +129,7 @@ RSpec.describe "Admin::Imports" do
       get admin_import_path(import)
 
       expect(response.body).to include("Failed", "Errors", "Nokogiri::XML::SyntaxError: bad export", "finished in")
+      expect(response.body).not_to include("Queued")
     end
   end
 

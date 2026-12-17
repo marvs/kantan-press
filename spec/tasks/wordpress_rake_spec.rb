@@ -3,6 +3,12 @@ require "rails_helper"
 RSpec.describe "wordpress rake tasks" do
   let(:fixture) { Rails.root.join("spec/fixtures/wordpress/techandfi_sample.xml").to_s }
 
+  # What development runs on. Only the check for it is under test, so a spec
+  # using this must not enqueue anything: the job would run on another thread.
+  def use_async_adapter
+    allow(ActiveJob::Base).to receive(:queue_adapter).and_return(ActiveJob::QueueAdapters::AsyncAdapter.new)
+  end
+
   describe "wordpress:import" do
     it "explains its usage when no path is given" do
       run = run_task("wordpress:import")
@@ -35,6 +41,19 @@ RSpec.describe "wordpress rake tasks" do
       expect(run.out).to include("Importing #{fixture}", "storage backend: disk", %(media base URL:  "/media"))
       expect(run.out).to match(/posts\s+.*created=4/)
       expect(run.out).to match(/\d+ image\(s\) queued for download/)
+      expect(run.out).to include("bin/rails wordpress:media_status")
+      expect(run.out).not_to include("bin/jobs")
+    end
+
+    it "warns in development that the downloads will not outlive the task" do
+      create(:media_item)
+      allow(Wordpress::Importer).to receive(:new)
+        .and_return(instance_double(Wordpress::Importer, call: { stats: {}, errors: [] }))
+      use_async_adapter
+
+      run = run_task("wordpress:import", fixture)
+
+      expect(run.out).to include("1 image(s) queued for download", "stop when this task exits", "/admin/imports/new")
     end
 
     # The same setting the admin import uses, read the same way: through
@@ -73,6 +92,23 @@ RSpec.describe "wordpress rake tasks" do
       expect(Wordpress::FetchMediaJob).to have_been_enqueued.with(pending.id)
       expect(Wordpress::FetchMediaJob).to have_been_enqueued.with(failed.id)
       expect(Wordpress::FetchMediaJob).to have_been_enqueued.exactly(2).times
+      expect(run.out).to include("bin/rails wordpress:media_status")
+    end
+
+    it "warns in development that the downloads will not outlive the task" do
+      create(:media_item)
+      allow(Wordpress::FetchMediaJob).to receive(:perform_later)
+      use_async_adapter
+
+      run = run_task("wordpress:retry_media")
+
+      expect(run.out).to include("Re-enqueued 1 image(s).", "stop when this task exits")
+    end
+
+    it "gives no next step when there was nothing to queue" do
+      run = run_task("wordpress:retry_media")
+
+      expect(run.out).to eq("Re-enqueued 0 image(s).\n")
     end
   end
 
@@ -110,7 +146,8 @@ RSpec.describe "wordpress rake tasks" do
 
       run = run_task("wordpress:verify_media", "reset")
 
-      expect(run.out).to include("Reset to pending")
+      expect(run.out).to include("Reset to pending", "bin/rails wordpress:retry_media")
+      expect(run.out).not_to include("bin/jobs")
       expect(gone.reload).to be_pending
     end
 

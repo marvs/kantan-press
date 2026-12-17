@@ -30,8 +30,10 @@
       </table>
     <% elsif @import.running? %>
       <p class="empty">Running — reload for progress.</p>
+    <% elsif @import.pending? %>
+      <p class="empty">Queued. The import starts in the background. Reload for progress.</p>
     <% else %>
-      <p class="empty">Queued. A background worker picks this up; run <span class="mono">bin/jobs</span> if none is running.</p>
+      <p class="empty">No totals were recorded.</p>
     <% end %>
   </div>
 </div>

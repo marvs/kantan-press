@@ -1,4 +1,20 @@
 namespace :wordpress do
+  # What becomes of the downloads a task has just queued. Solid Queue keeps them
+  # in the database for the app to pick up. The async adapter, which development
+  # uses, runs them on threads of this process, so they die with the task, and
+  # bin/jobs cannot help: development has no Solid Queue tables.
+  downloads_note = lambda do
+    if ActiveJob::Base.queue_adapter.is_a?(ActiveJob::QueueAdapters::AsyncAdapter)
+      <<~NOTE.indent(2)
+        Development runs jobs inside the process that queued them, so these
+        downloads stop when this task exits. Start the server and upload the
+        export at /admin/imports/new to download the images.
+      NOTE
+    else
+      "  Check progress with `bin/rails wordpress:media_status`."
+    end
+  end
+
   desc "Import a WordPress WXR export: rake wordpress:import[path/to/export.xml]"
   task :import, [ :path ] => :environment do |_task, args|
     path = args[:path] or abort "usage: rake wordpress:import[path/to/export.xml]"
@@ -30,14 +46,18 @@ namespace :wordpress do
     end
 
     pending = MediaItem.awaiting_fetch.count
-    puts "\n  #{pending} image(s) queued for download. Run `bin/jobs` to process them."
+    puts "\n  #{pending} image(s) queued for download."
+    puts downloads_note.call if pending.positive?
   end
 
   desc "Re-enqueue every image that has not been stored yet"
   task retry_media: :environment do
     items = MediaItem.awaiting_fetch
     items.find_each { |item| Wordpress::FetchMediaJob.perform_later(item.id) }
-    puts "Re-enqueued #{items.count} image(s)."
+
+    count = items.count
+    puts "Re-enqueued #{count} image(s)."
+    puts downloads_note.call if count.positive?
   end
 
   desc "Check every stored image is really in the object store: rake wordpress:verify_media[reset]"
@@ -61,7 +81,7 @@ namespace :wordpress do
     puts "    ..." if result.missing.size > 20
 
     if reset
-      puts "\n  Reset to pending. Run `bin/rails wordpress:retry_media` then `bin/jobs` to re-fetch."
+      puts "\n  Reset to pending. Run `bin/rails wordpress:retry_media` to re-fetch."
     else
       puts "\n  Re-run as `rake wordpress:verify_media[reset]` to queue them for re-fetching."
     end

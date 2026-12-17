@@ -1,22 +1,237 @@
 # Kantan Press
 
-A small blog engine for people leaving WordPress but keeping their content.
+Kantan Press is a small blog engine for moving a WordPress site to Rails. It
+imports a WordPress export, copies the images, and keeps old URLs working,
+either at the same address or through a redirect. Posts stay in WordPress's
+block format, and you edit them in the same block editor.
 
-It imports a WordPress WXR export, downloads the images that went with it, and
-serves the result at the same URLs — while storing post bodies in WordPress's
-own block format so nothing is lost in translation.
+It runs on Rails 8.1 and SQLite, and deploys to a single server with Kamal.
 
-- **Rails 8.1**, SQLite, Solid Queue
-- **Themes** in Liquid, importable as a zip, with a full-width cover-image theme
-  in the box
-- **Media on any S3-compatible store** — Cloudflare R2, AWS S3, DigitalOcean
-  Spaces — or local disk in development
-- **Deploys with Kamal** onto a small VPS, happily alongside other apps
+## Features
 
-## Why block markup stays as-is
+- Imports posts, pages, categories, tags, comments and images from a WordPress
+  export file
+- Gutenberg block editor with image uploads
+- Media storage on Cloudflare R2, AWS S3, DigitalOcean Spaces or any other
+  S3-compatible service
+- Themes written in Liquid, installed from a zip file
+- Search, category, tag and monthly archives, an Atom feed and a sitemap
+- Scheduled posts
+- Optional Google Analytics
+- No JavaScript build step
 
-WordPress does not store a block tree. It stores HTML with block delimiters in
-comments:
+See [Limitations](#limitations) for what it doesn't do.
+
+## Getting started
+
+You need Ruby 4.0.10 (see `.ruby-version`) and SQLite.
+
+```bash
+git clone https://github.com/marvs/kantan-press.git
+cd kantan-press
+bin/setup
+```
+
+`bin/setup` installs the gems, creates the database and starts the server at
+<http://localhost:3000>. The first run also creates an admin user,
+`admin@example.com`, and prints its password. To choose your own, put
+`KANTAN_ADMIN_EMAIL` and `KANTAN_ADMIN_PASSWORD` in a `.env` file before you run
+it.
+
+Sign in at `/login`. You can change the email address, password and display name
+under **Admin → Profile**. There is no password reset by email, so keep the
+password somewhere safe.
+
+After the first run, start the server with `bin/dev`.
+
+No configuration is needed for local development. Images are saved to
+`public/media`.
+
+## Importing from WordPress
+
+1. In WordPress, go to **Tools → Export**, choose **All content** and download
+   the file.
+2. In Kantan Press, go to **Admin → Import** and upload it.
+
+The import creates the posts first, then downloads each image from the old site
+in a background job. Keep the old site online until the images are done. The
+import page shows progress, and **Admin → Media** lists failures and can retry
+them.
+
+If you plan to store media on S3, set it up before importing, because the media
+address is written into the posts. See [Media storage](#media-storage).
+
+You can import the same file again. Existing posts are matched by their WordPress
+ID and updated, which **overwrites any edits you made to them** in Kantan Press.
+
+### What gets imported
+
+| Content | Result |
+|---|---|
+| Posts and pages | Imported with their markup unchanged, apart from image addresses and links to the old site. All are credited to the first user. |
+| Status | Published posts stay published. Drafts, pending, private and scheduled posts become drafts. |
+| Categories and tags | Imported, including nested categories |
+| Comments | Imported with replies and approval status |
+| Images | Every attachment, plus any resized copy that a post uses. Files keep their `wp-content/uploads/…` path. |
+| Featured images | Kept |
+| Old URLs | Redirected with a 301 if the address changed. `/?p=123` links also work. |
+| Links between posts | Changed to local paths such as `/my-post/` |
+| Revisions, menus, custom post types | Skipped |
+
+### Command-line tasks
+
+| Command | What it does |
+|---|---|
+| `bin/rails "wordpress:import[export.xml]"` | Imports a file that is already on the server |
+| `bin/rails wordpress:media_status` | Counts stored, pending and failed images |
+| `bin/rails wordpress:retry_media` | Queues every image that isn't stored yet |
+| `bin/rails wordpress:verify_media` | Checks that stored images still exist. Add `[reset]` to mark missing ones for download. |
+| `bin/rails wordpress:rewrite_links` | Lists posts that link to the old domain. Add `[apply]` to fix them. |
+| `bin/rails kantan:storage_check` | Tests the media storage settings with a real upload |
+
+`wordpress:import` and `wordpress:retry_media` only queue the image downloads. In
+production the app picks them up. In development jobs run inside the server
+process, so a download queued from the command line is lost when the command
+exits. Use the admin there instead.
+
+### Moving to a new domain
+
+1. Redirect the old domain to the new one with a 301 that keeps the path. Do this
+   at your DNS provider or CDN, after the images have been downloaded.
+2. Submit `https://your-new-domain/sitemap.xml` to Google Search Console.
+
+Links between posts don't include a domain, so they need no changes. If you
+imported with an early version, run `wordpress:rewrite_links` to check for
+leftovers. It needs `KANTAN_LEGACY_SITE_URL`.
+
+## Configuration
+
+Settings come from environment variables or from Rails credentials under
+`kantan_press:`. Environment variables take priority.
+
+| Variable | Description |
+|---|---|
+| `KANTAN_SITE_TITLE` | Site name. Defaults to "Kantan Press". * |
+| `KANTAN_SITE_DESCRIPTION` | Tagline. * |
+| `KANTAN_GOOGLE_ANALYTICS_ID` | GA4 measurement ID, such as `G-XXXXXXXXXX`. * |
+| `KANTAN_MEDIA_BASE_URL` | Public address of your media, such as `https://cdn.example.com` |
+| `KANTAN_LEGACY_SITE_URL` | Address of the old site, including `https://`. The importer reads it from the export file if unset. |
+| `KANTAN_STORAGE_BACKEND` | `disk` or `s3`. Uses `s3` if all the S3 settings are present. |
+| `KANTAN_S3_ENDPOINT` | For R2, `https://<account-id>.r2.cloudflarestorage.com` |
+| `KANTAN_S3_BUCKET` | Bucket name |
+| `KANTAN_S3_ACCESS_KEY_ID` | Access key |
+| `KANTAN_S3_SECRET_ACCESS_KEY` | Secret key |
+| `KANTAN_S3_REGION` | Defaults to `auto`, which is right for R2. S3 and Spaces need the real region. |
+| `KANTAN_ADMIN_EMAIL` | Email for the first admin user. Environment only. |
+| `KANTAN_ADMIN_PASSWORD` | Password for the first admin user. Generated if unset. Environment only. |
+
+\* Can also be set under **Admin → Settings**, along with the number of posts per
+page and the favicon. A value saved there overrides the environment variable and
+takes effect without a deploy.
+
+`.env.example` lists the same variables, filled in for S3. If you copy it for
+local development, remove the media and S3 settings.
+
+### Media storage
+
+Production needs S3-compatible storage. The `disk` option writes to
+`public/media` inside the container, which is replaced on every deploy.
+
+Set `KANTAN_MEDIA_BASE_URL` to a domain you control that points at the bucket, not
+to the bucket's own endpoint. The address is written into every post, so with your
+own domain you can change providers later without editing them.
+
+Run `bin/rails kantan:storage_check` before importing to confirm that it works.
+
+### Google Analytics
+
+When a measurement ID is set, the tracking script is added to public pages. It is
+left out of the admin, the sign-in page and any page you view while signed in, so
+check it in a private window. Kantan Press doesn't include a cookie consent
+banner.
+
+## Deployment
+
+Kantan Press deploys with [Kamal](https://kamal-deploy.org). You need Docker on
+your machine and a server you can reach over SSH.
+
+1. Create your own credentials. The file in this repository is encrypted with a
+   key you don't have.
+
+   ```bash
+   rm config/credentials.yml.enc
+   bin/rails credentials:edit
+   ```
+
+   This creates `config/master.key`. Back it up and don't commit it.
+
+2. Create `config/deploy.production.yml` with your server address, domain and
+   `KANTAN_*` settings. Kamal merges it over `config/deploy.yml`, and Git ignores
+   it. The app expects HTTPS, so set `ssl: true` or provide a certificate:
+
+   ```yaml
+   servers:
+     web:
+       - 203.0.113.10
+
+   proxy:
+     host: blog.example.com
+     ssl: true
+
+   env:
+     clear:
+       KANTAN_MEDIA_BASE_URL: https://cdn.example.com
+       KANTAN_LEGACY_SITE_URL: https://old-blog.example.com
+       KANTAN_S3_ENDPOINT: https://<account-id>.r2.cloudflarestorage.com
+       KANTAN_S3_BUCKET: my-blog
+   ```
+
+3. Copy `.kamal/secrets` to `.kamal/secrets.production`, which Git also ignores.
+   By default it reads the S3 keys from your shell.
+
+4. Commit your changes, then deploy. Kamal builds from the last commit.
+
+   ```bash
+   bin/kamal setup -d production     # first time
+   bin/kamal deploy -d production    # after that
+   ```
+
+The first boot creates the admin user and writes the password to the log:
+
+```bash
+bin/kamal app logs -d production --grep password:
+```
+
+To run a task on the server:
+
+```bash
+bin/kamal app exec -d production --reuse "bin/rails wordpress:media_status"
+```
+
+The databases, uploaded themes and favicon live in the `kantan_press_storage`
+Docker volume. Back it up.
+
+## Themes
+
+Themes control the public site and are managed under **Admin → Themes**. A theme is
+a folder of [Liquid](https://shopify.github.io/liquid/) templates and assets with a
+`theme.json` file. To install one, upload it as a zip.
+
+Templates run in Liquid's sandbox, so a theme can't run Ruby or read your database
+or credentials. It can still include JavaScript that runs in your visitors'
+browsers, so only install themes you trust. If a theme fails to render in
+production, the app logs the error and shows a plain built-in version of the page.
+
+The default theme, Independent, is based on Independent Publisher by Raam Dev. It
+has a full-width cover image, a single reading column, and settings for the accent
+color, cover height, word count and body font.
+
+To write your own, see [docs/THEMES.md](docs/THEMES.md).
+
+## How posts are stored
+
+WordPress saves a post as HTML, with comments marking where each block starts and
+ends:
 
 ```html
 <!-- wp:paragraph -->
@@ -24,164 +239,29 @@ comments:
 <!-- /wp:paragraph -->
 ```
 
-Browsers ignore comments, so that string renders correctly with no
-transformation at all. Three things follow, and they shape the whole design:
+Kantan Press stores that text as it is, in one column. Browsers ignore the
+comments, so a post can be sent to the page without converting it first. The one
+exception is YouTube embeds, which WordPress stores as a bare link and Kantan Press
+turns into a player when the page is rendered.
 
-1. `posts.content` is a plain `TEXT` column. No block schema, no migrations
-   when blocks change.
-2. Rendering is `content.html_safe`. There is no block renderer to maintain.
-3. It round-trips losslessly, so a block editor can be added later without
-   touching the data.
+The editor reads and writes the same format, so blocks you don't touch stay as they
+were.
 
-## Getting started
+## Limitations
 
-```bash
-bin/setup                      # bundle + prepare the database
-bin/rails db:seed              # create the first admin user (prints a password)
-bin/rails server
-```
+- Visitors can't leave comments. Imported comments are read-only.
+- Every user is an admin, and there is no screen for adding users.
+- Classic editor posts are shown exactly as WordPress stored them. WordPress adds
+  paragraph tags and expands shortcodes such as `[caption]` when it displays a
+  post, and Kantan Press does neither, so some older posts may need editing.
+- Only YouTube embeds become players. Other embeds show as a link address.
+- Images are served at one size. WordPress adds responsive sizes when it displays a
+  page, so they aren't in the export.
+- Search finds posts whose title or text contains every word typed, newest first.
+  There is no relevance ranking, and pages aren't searched.
+- Themes can't have widget areas or share partial templates.
 
-Sign in at `/login`, then change the generated password under **Admin →
-Profile**. There is no reset by email, so keep it in a password manager. The
-Profile page also sets the display name your posts are credited to.
-
-With no configuration, media is written to `public/media` and served from
-`/media`, so the importer works out of the box.
-
-## Importing from WordPress
-
-In WordPress: **Tools → Export → All content**. Then either upload the file at
-`/admin/imports/new`, or:
-
-```bash
-bin/rails "wordpress:import[path/to/export.xml]"
-bin/jobs                       # downloads the images the import registered
-```
-
-The import creates records fast and registers every image it finds; the actual
-downloads run as one background job per image. That way a 200-image migration
-does not block, and individual failures retry on their own.
-
-```bash
-bin/rails wordpress:media_status   # how many stored / pending / failed
-bin/rails wordpress:retry_media    # re-queue anything not yet stored
-bin/rails wordpress:verify_media   # check every "stored" image is really in the bucket
-bin/rails wordpress:rewrite_links  # list posts whose links still name the old domain
-```
-
-Re-running the same export updates records in place — it matches on WordPress
-IDs rather than creating duplicates.
-
-### What the importer handles
-
-| | |
-|---|---|
-| Posts and pages | Block markup and classic HTML alike, kept verbatim |
-| Statuses | `publish` → published; drafts, private and scheduled → draft |
-| Revisions, nav items | Skipped |
-| Categories | Including nesting |
-| Tags | |
-| Attachments | Registered under their original `wp-content/uploads/…` key |
-| srcset variants | Discovered by scanning post bodies, not just the export |
-| Featured images | Resolved through `_thumbnail_id` |
-| Comments | Including reply threading and the approval flag |
-| Permalinks | A 301 is recorded whenever the old path differs from the new slug |
-| `/?p=123` | Resolved via the retained WordPress post ID |
-| Links between posts | Made local (`/slug/`), and sent straight to a recorded permalink redirect |
-
-### The one rule that matters for images
-
-Uploads keep their **original object key**:
-
-```
-https://techandfi.com/wp-content/uploads/2024/01/foo.jpg
-                     └──────────────── key ─────────────┘
-```
-
-Because the key is unchanged, making every image in every post work again is a
-host substitution and nothing more — no markup parsing, and each `srcset`
-variant is fixed by the same pass.
-
-That host is `KANTAN_MEDIA_BASE_URL`, and it should always be a domain **you**
-control (`cdn.example.com`), never the raw bucket endpoint. Repointing a CDN
-then costs a DNS change instead of another pass over every post.
-
-### Moving to a new domain
-
-Links from one post to another lose the old host and become local paths, so
-they keep working wherever the site is served. Imports from before this change
-still name the old domain; `bin/rails wordpress:rewrite_links` lists them, and
-`bin/rails "wordpress:rewrite_links[apply]"` rewrites them. Both read
-`KANTAN_LEGACY_SITE_URL`.
-
-Redirect the old domain itself at your DNS or CDN with a 301 that keeps the
-path. Then submit `/sitemap.xml` on the new domain in Google Search Console.
-The sitemap lists the home page and every published post and page, using the
-domain the site is served on.
-
-## Configuration
-
-Copy `.env.example`. Every value can live in ENV or in Rails credentials under
-`kantan_press:`; ENV wins.
-
-| Variable | Purpose |
-|---|---|
-| `KANTAN_SITE_TITLE` | Site name themes render; defaults to "Kantan Press". Admin → Settings overrides it |
-| `KANTAN_SITE_DESCRIPTION` | Optional tagline under the site name. Admin → Settings overrides it |
-| `KANTAN_GOOGLE_ANALYTICS_ID` | Optional GA4 measurement ID (`G-XXXXXXXXXX`); no tracking when unset. Admin → Settings overrides it |
-| `KANTAN_MEDIA_BASE_URL` | Host written into post content for images |
-| `KANTAN_LEGACY_SITE_URL` | Old site address, with its scheme (`https://techandfi.com`); read from the export when unset |
-| `KANTAN_STORAGE_BACKEND` | `disk` or `s3`; inferred from the S3 settings |
-| `KANTAN_S3_ENDPOINT` | R2: `https://<account>.r2.cloudflarestorage.com` |
-| `KANTAN_S3_BUCKET` | |
-| `KANTAN_S3_ACCESS_KEY_ID` / `KANTAN_S3_SECRET_ACCESS_KEY` | |
-| `KANTAN_S3_REGION` | `auto` for R2 |
-
-Nothing in the storage layer is R2-specific — S3 and Spaces work with the same
-settings, so switching providers is an endpoint change plus an `rclone sync`.
-
-## Deploying
-
-`config/deploy.yml` is a template with placeholder values. Keep your own server
-address, domain and settings out of it: put them in a
-[Kamal destination](https://kamal-deploy.org/docs/configuration/overview/)
-file, which git ignores, and Kamal merges it over the template.
-
-```bash
-# config/deploy.production.yml   servers, proxy host, env.clear values
-# .kamal/secrets.production      secret lookups, read instead of .kamal/secrets
-bin/kamal setup -d production    # first time: installs Docker on the server
-bin/kamal deploy -d production
-```
-
-Kamal builds the image from the last commit, so commit a change before you
-deploy it. Production assumes TLS ends at kamal-proxy (`assume_ssl`,
-`force_ssl`), so give the proxy `ssl: true` or a certificate.
-
-## Layout
-
-```
-app/services/wordpress/
-  wxr_document.rb      parses the export; WXR 1.1 and 1.2
-  importer.rb          orchestrates the whole thing
-  content_rewriter.rb  finds and rehosts uploads URLs in post bodies
-  media_fetcher.rb     downloads one image and stores it
-app/services/object_store.rb
-  disk_backend.rb      public/media, for development
-  s3_backend.rb        any S3-compatible endpoint
-app/jobs/wordpress/
-  import_job.rb        runs an admin-uploaded export
-  fetch_media_job.rb   one per image, with backoff and retries
-app/services/themes/
-  bundle.rb            one theme directory; the path-safety chokepoint
-  registry.rb          discovers themes in themes/ and storage/themes/
-  renderer.rb          renders a template inside the theme's layout
-  installer.rb         validates and unpacks an uploaded .zip
-  drops/               the only objects a template can reach
-themes/independent/    the theme that ships with the app
-```
-
-## Tests
+## Development
 
 ```bash
 bundle exec rspec
@@ -189,113 +269,32 @@ bundle exec rubocop
 bundle exec brakeman
 ```
 
-The importer is covered against a fixture that mirrors a real export: Gutenberg
-and classic posts side by side, srcset variants, PHP-serialized attachment
-metadata, threaded comments, spam, a page, a draft and a revision.
+The specs don't use the network. GitHub Actions runs all three on every pull
+request, along with the dependency audits.
 
-## Settings
+| Path | Contents |
+|---|---|
+| `app/services/wordpress/` | Export parser, importer, image downloads, link rewriting |
+| `app/services/object_store/` | Disk and S3 storage |
+| `app/services/themes/` | Theme installation and rendering |
+| `app/lib/kantan_press/config.rb` | All configuration |
+| `themes/independent/` | The default theme |
+| `vendor/editor/` | Prebuilt block editor |
 
-**Admin → Settings** holds the things a site owner changes: site title, tagline,
-how many posts the home page lists, and the Google Analytics ID. They are stored
-in the database and take effect immediately — no redeploy.
+The editor is Automattic's
+[isolated-block-editor](https://github.com/Automattic/isolated-block-editor),
+committed as a prebuilt file. Node is only needed to update it, and
+[vendor/editor/README.md](vendor/editor/README.md) explains how.
 
-These **override** the matching `KANTAN_*` environment variables, which is the
-opposite of every other setting in the table below. A form that silently lost to
-a deploy-time variable would be worse than not having the form. Clearing a field
-falls back to ENV, then to the built-in default.
+Bug reports and pull requests are welcome on
+[GitHub](https://github.com/marvs/kantan-press/issues).
 
-Storage and S3 credentials are deliberately not editable there; they stay in ENV
-or Rails credentials.
+## License
 
-### Google Analytics
+Kantan Press is released under the [MIT License](LICENSE). Some bundled parts have
+their own licenses:
 
-Set a GA4 measurement ID and the app adds Google's tag to the pages of the public
-site. The theme needs no change, as long as its layout writes out `</head>`. The
-admin, the sign-in page and the Atom feed never carry the tag, and neither does
-any page you open while signed in. To check that it works, use a private window.
-
-There is no cookie consent banner: the tag sets its cookies on the first visit.
-
-## Themes
-
-The public site is rendered by the active theme. Pick or import one at
-**Admin → Themes**.
-
-A theme is a directory holding a `theme.json` manifest, Liquid templates and
-static assets. Themes that ship with the app live in `themes/`; uploaded ones
-are unpacked into `storage/themes/`, which Kamal keeps on the persistent volume,
-so they survive a deploy.
-
-**Themes are Liquid, not ERB, and that is the point.** Liquid is a sandbox: a
-template reaches only the objects it is handed, so a theme downloaded from a
-stranger cannot run Ruby, read the database, or reach your S3 credentials.
-Installing a WordPress theme means trusting it with your whole server; installing
-a Kantan Press theme does not.
-
-The zip is treated as hostile until proven otherwise — uncompressed size and
-entry-count caps, an extension allow-list, and refusal of any entry that is a
-symlink or that would write outside the theme directory. Nothing is written
-until the whole archive has passed and the result validates as a theme.
-
-If a theme fails to render, production logs the error and falls back to the
-app's own ERB views, so a broken theme cannot take the site down. In development
-it raises instead.
-
-Writing one: [docs/THEMES.md](docs/THEMES.md).
-
-### The theme in the box
-
-**Independent** is a port of Raam Dev's Independent Publisher: a full-width
-cover image carrying the post title, which fades out as you scroll; PT Serif for
-the body and PT Sans for everything else, both self-hosted; and no sidebar. Four
-settings — accent colour, cover height, word count, body font.
-
-The index and archives list posts as compact cards — a cropped thumbnail beside
-the text — rather than at full width. Featured images here are usually
-screenshots, and at full width each entry ran to about a screen on its own.
-
-## The editor
-
-Posts are edited in the real Gutenberg block editor, via Automattic's
-[isolated-block-editor](https://github.com/Automattic/isolated-block-editor).
-
-It is vendored as a **prebuilt browser bundle** in `vendor/editor/` rather than
-compiled here. The `@wordpress/*` packages ship ESM with incorrect export maps,
-which webpack tolerates and rolldown (Vite 8's bundler) correctly rejects;
-Automattic publishes the prebuilt bundle precisely so consumers do not have to
-fight that. The upshot is that Kantan Press has **no JavaScript build step and
-needs no Node at deploy time** — `assets:precompile` is the whole story.
-
-Node 22 is only required to refresh that bundle (`bin/rails kantan:vendor_editor`),
-and is pinned in `.nvmrc`, `package.json` engines, and `.npmrc`.
-
-`wp.attachEditor` binds the editor to the content textarea: it parses block
-markup on load, runs classic-editor HTML through `rawHandler`, and writes
-serialised markup back to the field on every change. The surrounding Rails form
-submits normally, so **no JavaScript sits on the save path**. "Edit as source"
-reveals the raw textarea when hand-editing markup is quicker.
-
-Images dropped into the editor upload to `POST /admin/media_items/upload`, which
-files them under the same `wp-content/uploads/YYYY/MM/` convention as imported
-media so the bucket has one key scheme throughout.
-
-### One fidelity note
-
-WordPress adds `srcset` and `sizes` at *render* time, not in stored content, so
-a WXR export's image blocks carry neither — and Kantan Press keeps them that
-way. Storing srcset in content would make Gutenberg flag the block as "invalid"
-on edit. The consequence is that imported images serve at a single size rather
-than responsively; the generated variants are still fetched into the bucket
-whenever a post references them directly, which classic-editor posts often do.
-
-## Not here yet
-
-- **Accepting new comments.** Imported ones display read-only; there is no
-  submission form and so no spam handling to own.
-- **Sidebars and widget areas.** The theme in the box has none; a theme that
-  wants one has no API to hang it on yet.
-- **Theme partials.** `{% render %}` has no file system wired up, so shared
-  markup is duplicated between a theme's templates.
-- **Static generation.** The public side is server-rendered and cheap to cache;
-  freezing it to files is a rake task away because the controllers are pure.
-- **Responsive images.** See the fidelity note above.
+- The block editor in `vendor/editor/` and the Independent theme are GPL-2.0-or-later.
+- React, also in `vendor/editor/`, is MIT.
+- The PT Sans and PT Serif fonts in `themes/independent/assets/fonts/` are under the
+  SIL Open Font License.
