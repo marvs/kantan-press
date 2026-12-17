@@ -429,7 +429,7 @@ DEPENDENCIES
   factory_bot_rails
   importmap-rails
   kamal
-  liquid (~> 5.5)
+  liquid (~> 5.14)
   nokogiri
   propshaft
   puma (>= 5.0)
