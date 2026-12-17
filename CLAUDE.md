@@ -101,6 +101,10 @@ See `docs/THEMES.md` for the theme-author contract and
   feature renders it instead of raising.
 - **`Themes::Bundle#asset_path` is the only place path safety is decided.** New
   code that reads a file out of a theme goes through it rather than re-checking.
+- **Markup every public page must carry is added by the app, not printed by the
+  theme, when nobody would notice it missing.** `ThemedRendering#with_analytics`
+  puts the analytics tag before `</head>`; as a drop field it would silently
+  vanish under any theme that does not print it. The ERB layout needs it as well.
 - A theme error raises outside production and falls back to the ERB views inside
   it. Keep the ERB views working.
 

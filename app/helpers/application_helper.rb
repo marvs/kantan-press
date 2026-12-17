@@ -12,4 +12,11 @@ module ApplicationHelper
              href: favicon&.url || "/icon.png",
              type: favicon&.content_type || "image/png")
   end
+
+  # The one place that decides whether a visit is counted; the ERB layout and
+  # ThemedRendering both ask it. Everyone with an account is an admin, so a
+  # signed-in visit is the author looking at their own site.
+  def google_analytics_tag
+    Analytics::GoogleTag.call unless authenticated?
+  end
 end

@@ -204,6 +204,10 @@ On top of Liquid's own (`date`, `escape`, `strip_html`, `truncate`, …):
 `layout.liquid` wraps every page and must emit the whole document, `<!DOCTYPE
 html>` included. The rendered page goes where you put `{{ content_for_layout }}`.
 
+Write the closing `</head>` tag out, even though HTML lets you leave it off. The
+app puts the site's Google Analytics tag just before it, so a layout without one
+is not tracked. Do not add a tag of your own, or visits are counted twice.
+
 Everything else renders inside it. Assets are referenced with `asset_url`;
 relative URLs inside a stylesheet (`url(fonts/x.woff2)`) resolve correctly
 because the stylesheet is served from `assets/`.

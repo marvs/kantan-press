@@ -20,12 +20,24 @@ module ThemedRendering
         assigns: theme_assigns(assigns)
       )
 
-      render html: html.html_safe, layout: false, status: status
+      render html: with_analytics(html).html_safe, layout: false, status: status
     rescue Liquid::Error, Themes::Bundle::MissingTemplate => e
       raise e unless Rails.env.production?
 
       Rails.logger.error("Theme #{selection&.bundle&.slug} failed to render #{template}: #{e.class}: #{e.message}")
       render fallback, status: status
+    end
+
+    # Put in by the app rather than offered to themes as a field. A theme that
+    # did not print the field would stop the counting, and nothing on the page
+    # would show it.
+    #
+    # sub rather than gsub: a post can quote a </head> of its own further down.
+    def with_analytics(html)
+      tag = helpers.google_analytics_tag
+      return html if tag.nil?
+
+      html.sub(%r{</head\s*>}i) { |closing| "#{tag}#{closing}" }
     end
 
     def theme_assigns(assigns)

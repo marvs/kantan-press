@@ -103,6 +103,66 @@ RSpec.describe "Admin::Settings" do
 
         expect(response).to have_http_status(:unprocessable_content)
       end
+
+      it "refuses an uploaded file rather than raising" do
+        file = Rack::Test::UploadedFile.new(StringIO.new("x"), "text/plain", original_filename: "count.txt")
+
+        patch admin_settings_path, params: { settings: { posts_per_page: file } }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(SiteSetting.get(:posts_per_page)).to be_nil
+      end
+    end
+
+    describe "the Google Analytics ID" do
+      it "saves it and shows it again" do
+        patch admin_settings_path, params: { settings: { google_analytics_id: "G-ABC1234567" } }
+
+        expect(response).to redirect_to(admin_settings_path)
+        follow_redirect!
+        expect(response.body).to include('value="G-ABC1234567"')
+      end
+
+      # Copied out of the Google Analytics screen, it often brings a space.
+      it "trims the space a paste brings with it" do
+        patch admin_settings_path, params: { settings: { google_analytics_id: " G-ABC1234567 " } }
+
+        expect(SiteSetting.get(:google_analytics_id)).to eq("G-ABC1234567")
+      end
+
+      it "can be cleared again" do
+        SiteSetting.set(:google_analytics_id, "G-ABC1234567")
+
+        patch admin_settings_path, params: { settings: { google_analytics_id: "" } }
+
+        expect(response).to redirect_to(admin_settings_path)
+        expect(SiteSetting.get(:google_analytics_id)).to be_nil
+      end
+
+      it "refuses an ID from another Google product, and saves nothing" do
+        patch admin_settings_path, params: { settings: { site_title: "Tech and FI", google_analytics_id: "UA-12345-1" } }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include("must look like G-XXXXXXXXXX", 'value="UA-12345-1"')
+        expect(SiteSetting.get(:google_analytics_id)).to be_nil
+        expect(SiteSetting.get(:site_title)).to be_nil
+      end
+
+      it "refuses an uploaded file rather than raising" do
+        file = Rack::Test::UploadedFile.new(StringIO.new("x"), "text/plain", original_filename: "id.txt")
+
+        patch admin_settings_path, params: { settings: { google_analytics_id: file } }
+
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "leaves the admin itself untracked" do
+        SiteSetting.set(:google_analytics_id, "G-ABC1234567")
+
+        get admin_posts_path
+
+        expect(response.body).not_to include("googletagmanager.com")
+      end
     end
 
     it "ignores a key that is not a known setting" do

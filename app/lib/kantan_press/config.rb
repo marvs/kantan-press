@@ -39,6 +39,17 @@ module KantanPress
       POSTS_PER_PAGE_RANGE.cover?(value) ? value : DEFAULT_POSTS_PER_PAGE
     end
 
+    GOOGLE_ANALYTICS_ID_FORMAT = /\AG-[A-Z0-9]{4,20}\z/
+
+    # The GA4 measurement ID, or nil for no tracking. Checked here as well as in
+    # the settings form because it is written into a <script>, and a value from
+    # ENV never goes through the form.
+    def google_analytics_id
+      value = site_setting(:google_analytics_id)
+
+      value if value.to_s.match?(GOOGLE_ANALYTICS_ID_FORMAT)
+    end
+
     def site_setting(name)
       SiteSetting.get(name).presence || setting(name).presence
     end

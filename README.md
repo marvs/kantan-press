@@ -128,6 +128,7 @@ Copy `.env.example`. Every value can live in ENV or in Rails credentials under
 |---|---|
 | `KANTAN_SITE_TITLE` | Site name themes render; defaults to "Kantan Press". Admin → Settings overrides it |
 | `KANTAN_SITE_DESCRIPTION` | Optional tagline under the site name. Admin → Settings overrides it |
+| `KANTAN_GOOGLE_ANALYTICS_ID` | Optional GA4 measurement ID (`G-XXXXXXXXXX`); no tracking when unset. Admin → Settings overrides it |
 | `KANTAN_MEDIA_BASE_URL` | Host written into post content for images |
 | `KANTAN_LEGACY_SITE_URL` | Old site address, with its scheme (`https://techandfi.com`); read from the export when unset |
 | `KANTAN_STORAGE_BACKEND` | `disk` or `s3`; inferred from the S3 settings |
@@ -195,8 +196,8 @@ metadata, threaded comments, spam, a page, a draft and a revision.
 ## Settings
 
 **Admin → Settings** holds the things a site owner changes: site title, tagline,
-and how many posts the home page lists. They are stored in the database and take
-effect immediately — no redeploy.
+how many posts the home page lists, and the Google Analytics ID. They are stored
+in the database and take effect immediately — no redeploy.
 
 These **override** the matching `KANTAN_*` environment variables, which is the
 opposite of every other setting in the table below. A form that silently lost to
@@ -205,6 +206,15 @@ falls back to ENV, then to the built-in default.
 
 Storage and S3 credentials are deliberately not editable there; they stay in ENV
 or Rails credentials.
+
+### Google Analytics
+
+Set a GA4 measurement ID and the app adds Google's tag to the pages of the public
+site. The theme needs no change, as long as its layout writes out `</head>`. The
+admin, the sign-in page and the Atom feed never carry the tag, and neither does
+any page you open while signed in. To check that it works, use a private window.
+
+There is no cookie consent banner: the tag sets its cookies on the first visit.
 
 ## Themes
 

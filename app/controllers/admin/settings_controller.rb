@@ -2,7 +2,7 @@ module Admin
   class SettingsController < BaseController
     # The allow-list. Anything not named here cannot be written from the form,
     # so a submitted "s3_secret_access_key" is dropped rather than stored.
-    FIELDS = %w[site_title site_description posts_per_page].freeze
+    FIELDS = %w[site_title site_description posts_per_page google_analytics_id].freeze
 
     def show
       @settings = SiteSetting.to_h
@@ -25,7 +25,17 @@ module Admin
 
     private
       def submitted
-        params.fetch(:settings, ActionController::Parameters.new).permit(*FIELDS).to_h
+        # to_s because permit lets an uploaded file through as a scalar, and
+        # everything below treats these as strings.
+        settings = params.fetch(:settings, ActionController::Parameters.new)
+                         .permit(*FIELDS).to_h.transform_values(&:to_s)
+
+        # Pasted from the Google Analytics screen, so it often brings a space.
+        if settings.key?("google_analytics_id")
+          settings["google_analytics_id"] = settings["google_analytics_id"].strip
+        end
+
+        settings
       end
 
       def validate(settings)
@@ -34,6 +44,12 @@ module Admin
 
         if per_page.present? && !valid_per_page?(per_page)
           errors["posts_per_page"] = "must be a whole number between 1 and 50"
+        end
+
+        analytics_id = settings["google_analytics_id"]
+
+        if analytics_id.present? && !analytics_id.match?(KantanPress::Config::GOOGLE_ANALYTICS_ID_FORMAT)
+          errors["google_analytics_id"] = "must look like G-XXXXXXXXXX"
         end
 
         errors

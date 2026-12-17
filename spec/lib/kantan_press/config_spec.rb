@@ -125,6 +125,35 @@ RSpec.describe KantanPress::Config do
     end
   end
 
+  describe ".google_analytics_id" do
+    it "is nil until someone sets one, so nothing is tracked by default" do
+      expect(described_class.google_analytics_id).to be_nil
+    end
+
+    it "prefers the admin's saved value to ENV" do
+      ENV["KANTAN_GOOGLE_ANALYTICS_ID"] = "G-FROMENV123"
+      SiteSetting.set(:google_analytics_id, "G-ADMIN12345")
+
+      expect(described_class.google_analytics_id).to eq("G-ADMIN12345")
+    end
+
+    it "falls back to ENV when nothing is saved" do
+      ENV["KANTAN_GOOGLE_ANALYTICS_ID"] = "G-FROMENV123"
+
+      expect(described_class.google_analytics_id).to eq("G-FROMENV123")
+    end
+
+    # The value is written into a <script>, and one from ENV never passes
+    # through the settings form, so the form cannot be the only check.
+    it "ignores anything that is not a GA4 measurement ID" do
+      [ "UA-12345-1", "GTM-ABC1234", "G-", "G-abc", "G-ABC123');alert(1);//", "G-ABC1234567\n</script>" ].each do |value|
+        ENV["KANTAN_GOOGLE_ANALYTICS_ID"] = value
+
+        expect(described_class.google_analytics_id).to be_nil, "#{value.inspect} was accepted"
+      end
+    end
+  end
+
   describe ".storage_backend" do
     it "uses disk when nothing is configured, so development needs no setup" do
       expect(described_class.storage_backend).to eq(:disk)
