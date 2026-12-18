@@ -3,6 +3,9 @@ class CategoriesController < ApplicationController
 
   def show
     @category = Category.find_by!(slug: params[:slug])
+    redirect_to_canonical_path(category_path(@category.slug))
+    return if performed?
+
     @posts = @category.posts.live.newest_first.includes(:author, :categories, :featured_media_item)
 
     render_themed("archive", fallback: :show,

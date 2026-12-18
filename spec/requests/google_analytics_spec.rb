@@ -23,7 +23,7 @@ RSpec.describe "Google Analytics on the public site" do
                     tags: [ create(:tag, slug: "llm") ], published_at: Time.utc(2016, 12, 15))
       create(:post, :page, slug: "about")
 
-      [ root_path, "/#{post.slug}", "/about", "/category/ai", "/tag/llm", "/2016/12", search_path(q: "x") ].each do |path|
+      [ root_path, "/#{post.slug}/", "/about/", "/category/ai/", "/tag/llm/", "/2016/12/", search_path(q: "x") ].each do |path|
         get path
 
         head = response.body[/<head>.*?<\/head>/m]
@@ -36,7 +36,7 @@ RSpec.describe "Google Analytics on the public site" do
       install_theme(post: "{{ post.body_html }}")
       create(:post, slug: "hello", content: "<pre></head></pre>")
 
-      get "/hello"
+      get "/hello/"
 
       expect(response.body.scan(loader).size).to eq(1)
       expect(response.body).to include("<pre></head></pre>")
@@ -75,7 +75,7 @@ RSpec.describe "Google Analytics on the public site" do
     it "tracks a page rendered without a theme" do
       create(:post, slug: "hello")
 
-      get "/hello"
+      get "/hello/"
 
       expect(response.body[/<head>.*?<\/head>/m]).to include(loader)
     end
@@ -86,7 +86,7 @@ RSpec.describe "Google Analytics on the public site" do
       install_theme(post: "{{ post.title }") # unclosed output tag
       create(:post, slug: "hello")
 
-      get "/hello"
+      get "/hello/"
 
       expect(response.body.scan(loader).size).to eq(1)
     end

@@ -95,16 +95,27 @@ Rails.application.routes.draw do
   # needs a controller to reach it. Above the catch-all, at the same cost.
   get "favicon", to: "favicons#show", as: :favicon
 
-  get "category/:slug", to: "categories#show", as: :category
-  get "tag/:slug", to: "tags#show", as: :tag
+  # Posts and archives keep WordPress's trailing slash, so a page that moved
+  # here changed its domain and nothing else. This block is the one place that
+  # decides it: a route default reaches every named helper (post_path,
+  # category_url, the drops and Liquid filters, the sitemap, the feed), and
+  # Rails appends the slash when it builds the URL. Each controller redirects
+  # the slash-less form with CanonicalPath.
+  #
+  # The side effect is params[:trailing_slash] = true on these routes. Nothing
+  # reads it.
+  defaults trailing_slash: true do
+    get "category/:slug", to: "categories#show", as: :category
+    get "tag/:slug", to: "tags#show", as: :tag
 
-  # Monthly archives, matching WordPress's /YYYY/MM/ sidebar links.
-  get "/:year/:month", to: "archives#show",
-      constraints: { year: /\d{4}/, month: /\d{1,2}/ }, as: :archive
+    # Monthly archives, matching WordPress's /YYYY/MM/ sidebar links.
+    get "/:year/:month", to: "archives#show",
+        constraints: { year: /\d{4}/, month: /\d{1,2}/ }, as: :archive
 
-  # Catch-all for post and page slugs. Declared late so it can't shadow
-  # anything above it, and constrained so it never swallows asset paths.
-  get "/:slug", to: "posts#show", as: :post, constraints: { slug: %r{[^/.]+} }
+    # Catch-all for post and page slugs. Declared late so it can't shadow
+    # anything above it, and constrained so it never swallows asset paths.
+    get "/:slug", to: "posts#show", as: :post, constraints: { slug: %r{[^/.]+} }
+  end
 
   # Deeper legacy paths — WordPress date-based permalinks, attachment pages —
   # get one last chance to resolve through the redirect table.

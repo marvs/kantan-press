@@ -113,8 +113,12 @@ Every template gets `site`, `settings`, `theme` and `page`.
 
 Head metadata, computed by the app so a theme cannot get canonical URLs wrong:
 `page.title`, `page.description`, `page.canonical_url`, `page.image_url`,
-`page.kind` (`article` or `website`), `page.robots`. Optional ones are nil when
-absent, so `{% if page.image_url %}` works.
+`page.kind` (`article` or `website`), `page.robots`, `page.published_time`.
+Optional ones are nil when absent, so `{% if page.image_url %}` works.
+
+`page.published_time` is the publish time of a post or page, in ISO 8601 UTC
+(`2026-07-30T14:47:00Z`), for `<meta property="article:published_time">`. It is
+nil on the home page and on archives.
 
 `page.robots` is set only where the app wants a `<meta name="robots">` — search
 results, which should not be indexed. Emit it in `layout.liquid`:
@@ -194,9 +198,14 @@ On top of Liquid's own (`date`, `escape`, `strip_html`, `truncate`, …):
 | Filter | |
 |---|---|
 | `{{ 'theme.css' \| asset_url }}` | URL for a file in `assets/`, with a cache-busting `?v=`. Empty if the theme does not ship it |
-| `{{ slug \| post_url }}` | |
-| `{{ slug \| category_url }}`, `{{ slug \| tag_url }}` | |
-| `{{ year \| archive_url: month }}` | |
+| `{{ slug \| post_url }}` | `/slug/` |
+| `{{ slug \| category_url }}`, `{{ slug \| tag_url }}` | `/category/slug/`, `/tag/slug/` |
+| `{{ year \| archive_url: month }}` | `/2026/07/`, with a two-digit month |
+
+Post and archive URLs end with a slash, as WordPress wrote them. The form
+without the slash is a 301 to it. Build links with these filters or with
+`post.url`, `category.url` and `tag.url`, never by hand, or every visit to the link costs
+a redirect.
 | `{{ 1337 \| number_with_delimiter }}` | `1,337` |
 
 ## Templates
@@ -205,8 +214,11 @@ On top of Liquid's own (`date`, `escape`, `strip_html`, `truncate`, …):
 html>` included. The rendered page goes where you put `{{ content_for_layout }}`.
 
 Write the closing `</head>` tag out, even though HTML lets you leave it off. The
-app puts the site's Google Analytics tag just before it, so a layout without one
-is not tracked. Do not add a tag of your own, or visits are counted twice.
+app puts two things just before it: the site's Google Analytics tag, and on a
+post its structured data (a `<script type="application/ld+json">` that tells
+search engines the page is an article). A layout without `</head>` gets
+neither. Do not add your own of either, or visits are counted twice and the
+post is described twice.
 
 Everything else renders inside it. Assets are referenced with `asset_url`;
 relative URLs inside a stylesheet (`url(fonts/x.woff2)`) resolve correctly

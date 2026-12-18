@@ -7,13 +7,14 @@ module Themes
     # depend on a theme author getting them right.
     class PageDrop < BaseDrop
       def initialize(title:, description: nil, canonical_url: nil, image_url: nil, kind: "website",
-                     robots: nil)
+                     robots: nil, published_time: nil)
         @title = title
         @description = description
         @canonical_url = canonical_url
         @image_url = image_url
         @kind = kind
         @robots = robots
+        @published_time = published_time
         super()
       end
 
@@ -34,6 +35,10 @@ module Themes
       def description = optional(@description)
       def canonical_url = optional(@canonical_url)
       def image_url = optional(@image_url)
+
+      # ISO 8601 in UTC, for article:published_time. Nil on anything that is not
+      # an article: the home page and the archives have no single date.
+      def published_time = optional(@published_time)
 
       # Nil on an ordinary page, so a theme emits the meta tag only where the
       # app asks for one. Search results are the case that needs it: a result

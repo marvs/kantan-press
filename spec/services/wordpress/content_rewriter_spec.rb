@@ -83,10 +83,10 @@ RSpec.describe Wordpress::ContentRewriter do
     # An old date-based permalink would otherwise cost a second redirect on
     # the new site, through the table the importer filled.
     it "go straight to where a recorded redirect sends them" do
-      Redirect.create!(from_path: "/2016/12/2016-year-in-review", to_path: "/2016-year-in-review")
+      Redirect.create!(from_path: "/2016/12/2016-year-in-review", to_path: "/2016-year-in-review/")
       html = %(<a href="https://techandfi.com/2016/12/2016-year-in-review/#goals">2016</a>)
 
-      expect(rewriter.rewrite(html)).to eq(%(<a href="/2016-year-in-review#goals">2016</a>))
+      expect(rewriter.rewrite(html)).to eq(%(<a href="/2016-year-in-review/#goals">2016</a>))
     end
 
     it "are rewritten even with no media host configured" do

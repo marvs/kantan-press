@@ -27,7 +27,11 @@ class PostsController < ApplicationController
     @post = Post.live.includes(:author, :categories, :tags).find_by(slug: params[:slug])
 
     if @post
+      redirect_to_canonical_path(post_path(@post.slug))
+      return if performed?
+
       return render_themed(@post.type_page? ? "page" : "post", fallback: :show,
+                           head_html: helpers.article_structured_data_tag(@post),
                            page: post_page_drop(@post),
                            post: Themes::Drops::PostDrop.new(@post))
     end
@@ -57,7 +61,8 @@ class PostsController < ApplicationController
         description: helpers.excerpt_plain_text(post, length: 160),
         canonical_url: post_url(post.slug),
         image_url: (post.featured_media_item.url if post.featured_media_item&.stored?),
-        kind: "article"
+        kind: "article",
+        published_time: post.published_at&.utc&.iso8601
       )
     end
 end

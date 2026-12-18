@@ -15,7 +15,7 @@ RSpec.describe "theme drops" do
       drop = described_class.new(post)
 
       expect(render("{{ post.title }}|{{ post.slug }}|{{ post.url }}", "post" => drop))
-        .to eq("Kantan Dev|kantan-dev|/kantan-dev")
+        .to eq("Kantan Dev|kantan-dev|/kantan-dev/")
     end
 
     it "escapes a title that contains markup" do
@@ -76,7 +76,7 @@ RSpec.describe "theme drops" do
         "post" => described_class.new(post)
       )
 
-      expect(output).to eq("AI@/category/aiLLM@/tag/llm")
+      expect(output).to eq("AI@/category/ai/LLM@/tag/llm/")
     end
 
     it "exposes a stored featured image, and nothing for an unstored one" do
@@ -297,6 +297,13 @@ RSpec.describe "theme drops" do
       drop = described_class.new(title: "The Stoic Engineer")
 
       expect(render("{{ page.browser_title }}", "page" => drop)).to eq("The Stoic Engineer")
+    end
+
+    it "exposes the published time, and nothing for a page that has none" do
+      dated = described_class.new(title: "Live On", published_time: "2026-07-30T14:47:00Z")
+
+      expect(render("{{ page.published_time }}", "page" => dated)).to eq("2026-07-30T14:47:00Z")
+      expect(render("{% if page.published_time %}set{% endif %}", "page" => described_class.new(title: "Home"))).to eq("")
     end
 
     it "falls back to the site title when the page has none" do

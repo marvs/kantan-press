@@ -15,8 +15,8 @@ RSpec.describe "GET /sitemap.xml" do
     expect(response).to have_http_status(:ok)
     expect(response.media_type).to eq("application/xml")
     expect(Nokogiri::XML(response.body).root.namespace.href).to eq("http://www.sitemaps.org/schemas/sitemap/0.9")
-    expect(locations).to contain_exactly("http://www.example.com/", "http://www.example.com/index-funds",
-                                         "http://www.example.com/about")
+    expect(locations).to contain_exactly("http://www.example.com/", "http://www.example.com/index-funds/",
+                                         "http://www.example.com/about/")
   end
 
   it "leaves out drafts and posts scheduled for later" do
@@ -35,7 +35,7 @@ RSpec.describe "GET /sitemap.xml" do
 
     get "/sitemap.xml", headers: { "Host" => "thestoicengineer.com" }
 
-    expect(locations).to include("http://thestoicengineer.com/index-funds")
+    expect(locations).to include("http://thestoicengineer.com/index-funds/")
   end
 
   it "gives each post the time it last changed" do
@@ -44,7 +44,7 @@ RSpec.describe "GET /sitemap.xml" do
 
     get "/sitemap.xml"
 
-    entry = Nokogiri::XML(response.body).remove_namespaces!.at_xpath("//url[loc='http://www.example.com/index-funds']")
+    entry = Nokogiri::XML(response.body).remove_namespaces!.at_xpath("//url[loc='http://www.example.com/index-funds/']")
     expect(entry.at_xpath("lastmod").text).to eq("2026-11-02T09:30:00Z")
   end
 
@@ -53,7 +53,7 @@ RSpec.describe "GET /sitemap.xml" do
   it "does not take the slug \"sitemap\" from a post" do
     create(:post, slug: "sitemap", title: "How I map my site")
 
-    get "/sitemap"
+    get "/sitemap/"
 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("How I map my site")

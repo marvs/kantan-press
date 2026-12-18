@@ -281,10 +281,12 @@ RSpec.describe Wordpress::Importer do
   describe "permalinks" do
     before { import }
 
+    # To the canonical path, slash included, so the old permalink reaches the
+    # post in one hop.
     it "creates a redirect when the old permalink was date-based" do
       redirect = Redirect.find_by(from_path: "/2016/12/2016-year-in-review")
 
-      expect(redirect.to_path).to eq("/2016-year-in-review")
+      expect(redirect.to_path).to eq("/2016-year-in-review/")
       expect(redirect.status).to eq(301)
     end
 

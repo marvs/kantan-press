@@ -23,6 +23,13 @@ module PostsHelper
     truncate(excerpt_plain_text(post), length: length, separator: " ")
   end
 
+  # The one place that builds a post's structured data. The ERB view and
+  # PostsController (through ThemedRendering) both ask it, so the two render
+  # paths cannot drift apart.
+  def article_structured_data_tag(post)
+    Seo::ArticleStructuredData.call(post, url: post_url(post.slug))
+  end
+
   # Plain text version for meta tags and anywhere markup would be wrong.
   #
   # Deliberately String#truncate rather than the view helper: the helper escapes

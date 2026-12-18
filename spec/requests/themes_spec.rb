@@ -49,7 +49,7 @@ RSpec.describe "the public site rendered through a theme" do
       create(:comment, post: post, content: "Visible comment")
       create(:comment, post: post, content: "Spam comment", approved: false)
 
-      get "/kantan-dev"
+      get "/kantan-dev/"
 
       expect(response.body).to include("POST:Kantan Dev:", "<p>Hi there.</p>", "Visible comment")
       expect(response.body).not_to include("Spam comment")
@@ -58,7 +58,7 @@ RSpec.describe "the public site rendered through a theme" do
     it "uses the page template for a page" do
       create(:post, :page, slug: "about", title: "About")
 
-      get "/about"
+      get "/about/"
 
       expect(response.body).to include("PAGE:About")
     end
@@ -69,13 +69,13 @@ RSpec.describe "the public site rendered through a theme" do
       create(:post, title: "About LLMs", categories: [ category ], tags: [ tag ],
              published_at: Time.utc(2016, 12, 15))
 
-      get "/category/ai"
+      get "/category/ai/"
       expect(response.body).to include("ARCHIVE:AI[About LLMs]")
 
-      get "/tag/llm"
+      get "/tag/llm/"
       expect(response.body).to include("ARCHIVE:LLM[About LLMs]")
 
-      get "/2016/12"
+      get "/2016/12/"
       expect(response.body).to include("ARCHIVE:December 2016[About LLMs]")
     end
 
@@ -113,12 +113,12 @@ RSpec.describe "the public site rendered through a theme" do
       )
       create(:post, slug: "hello")
 
-      get "/hello"
+      get "/hello/"
       expect(response.body).to include("accent=#57ad68")
 
       Theme.create!(slug: "independent", active: true, settings: { "accent_color" => "#101010" })
 
-      get "/hello"
+      get "/hello/"
       expect(response.body).to include("accent=#101010")
     end
   end
@@ -158,14 +158,14 @@ RSpec.describe "the public site rendered through a theme" do
     end
 
     it "raises outside production, so a broken theme cannot go unnoticed" do
-      expect { get "/hello" }.to raise_error(Liquid::Error)
+      expect { get "/hello/" }.to raise_error(Liquid::Error)
     end
 
     it "falls back to the ERB view in production and logs why" do
       allow(Rails.env).to receive(:production?).and_return(true)
       allow(Rails.logger).to receive(:error)
 
-      get "/hello"
+      get "/hello/"
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("post-article", "Kantan Dev")
@@ -177,7 +177,7 @@ RSpec.describe "the public site rendered through a theme" do
     it "renders the ERB views exactly as before" do
       create(:post, slug: "hello", title: "Kantan Dev")
 
-      get "/hello"
+      get "/hello/"
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("post-article", "Kantan Dev")

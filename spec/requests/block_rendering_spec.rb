@@ -43,7 +43,7 @@ RSpec.describe "block rendering" do
       it "renders #{css_class}" do
         create(:post, slug: "sample-#{css_class}", content: sample[:markup])
 
-        get "/sample-#{css_class}"
+        get "/sample-#{css_class}/"
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(css_class)
@@ -122,7 +122,7 @@ RSpec.describe "block rendering" do
       create(:post, slug: "delimiters",
                     content: "<!-- wp:paragraph -->\n<p>Body.</p>\n<!-- /wp:paragraph -->")
 
-      get "/delimiters"
+      get "/delimiters/"
 
       expect(response.body).to include("<!-- wp:paragraph -->", "<!-- /wp:paragraph -->")
     end
@@ -130,7 +130,7 @@ RSpec.describe "block rendering" do
     it "does not escape stored markup" do
       create(:post, slug: "unescaped", content: %(<figure class="wp-block-image"><img src="/media/a.png" alt=""/></figure>))
 
-      get "/unescaped"
+      get "/unescaped/"
 
       expect(response.body).to include(%(<figure class="wp-block-image">))
       expect(response.body).not_to include("&lt;figure")
@@ -141,7 +141,7 @@ RSpec.describe "block rendering" do
     it "renders an iframe rather than the bare URL WordPress stores" do
       create(:post, slug: "video", content: BLOCK_SAMPLES.dig("wp-block-embed", :markup))
 
-      get "/video"
+      get "/video/"
 
       expect(response.body).to include("<iframe", "youtube-nocookie.com/embed/abcdefg")
       expect(response.body).not_to include(">https://youtu.be/abcdefg<")
@@ -150,7 +150,7 @@ RSpec.describe "block rendering" do
     it "leaves a provider it cannot resolve as a readable link" do
       create(:post, slug: "vimeo", content: %(<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">https://vimeo.com/123456789</div></figure>))
 
-      get "/vimeo"
+      get "/vimeo/"
 
       expect(response.body).to include("https://vimeo.com/123456789")
       expect(response.body).not_to include("<iframe")
@@ -169,7 +169,7 @@ RSpec.describe "block rendering" do
     it "strips markup out of the meta description" do
       create(:post, slug: "meta", excerpt: "<em>Emphasised</em> summary.")
 
-      get "/meta"
+      get "/meta/"
 
       expect(response.body).to match(/<meta name="description" content="Emphasised summary\.">/)
     end

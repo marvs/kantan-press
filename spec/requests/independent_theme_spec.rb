@@ -59,7 +59,7 @@ RSpec.describe "the Independent theme" do
     before { create_post(featured_media_item: cover).categories << create(:category, name: "AI", slug: "ai") }
 
     it "puts the title and byline inside a full-width cover" do
-      get "/kantan-dev"
+      get "/kantan-dev/"
 
       expect(response.body).to include('<div class="post-cover">')
       expect(response.body).to include('src="/media/wp-content/uploads/2026/07/cover.jpg"')
@@ -69,25 +69,25 @@ RSpec.describe "the Independent theme" do
     end
 
     it "shows the byline the reference site shows" do
-      get "/kantan-dev"
+      get "/kantan-dev/"
 
       expect(response.body).to include("/category/ai", "AI", "July 30, 2026")
     end
 
     it "loads the fade-on-scroll script and the stylesheet, both versioned" do
-      get "/kantan-dev"
+      get "/kantan-dev/"
 
       expect(response.body).to match(%r{/themes/independent/assets/theme\.css\?v=\w+})
       expect(response.body).to match(%r{<script src="/themes/independent/assets/theme\.js\?v=\w+" defer>})
     end
 
     it "emits the head metadata the ERB view used to" do
-      get "/kantan-dev"
+      get "/kantan-dev/"
 
       expect(response.body).to include("<title>Kantan Dev - Kantan Press</title>")
       # The tab gets the site name appended; the share card does not.
       expect(response.body).to include('<meta property="og:title" content="Kantan Dev">')
-      expect(response.body).to include('<link rel="canonical" href="http://www.example.com/kantan-dev">')
+      expect(response.body).to include('<link rel="canonical" href="http://www.example.com/kantan-dev/">')
       expect(response.body).to include('<meta property="og:type" content="article">')
       expect(response.body).to include('<meta property="og:image" content="/media/wp-content/uploads/2026/07/cover.jpg">')
     end
@@ -97,7 +97,7 @@ RSpec.describe "the Independent theme" do
     it "falls back to a titled header instead of an empty black band" do
       create_post
 
-      get "/kantan-dev"
+      get "/kantan-dev/"
 
       expect(response.body).not_to include('class="post-cover"')
       expect(response.body).to include('<header class="entry-header">')
@@ -109,7 +109,7 @@ RSpec.describe "the Independent theme" do
     before { create_post(content: "<!-- wp:paragraph -->\n<p>one two three four five</p>\n<!-- /wp:paragraph -->", featured_media_item: cover) }
 
     it "shows a delimited word count by default" do
-      get "/kantan-dev"
+      get "/kantan-dev/"
 
       expect(response.body).to include("5 Words")
     end
@@ -117,7 +117,7 @@ RSpec.describe "the Independent theme" do
     it "hides it when the setting is switched off" do
       Theme.create!(slug: "independent", settings: { "show_word_count" => false })
 
-      get "/kantan-dev"
+      get "/kantan-dev/"
 
       expect(response.body).not_to include("Words")
     end
@@ -129,7 +129,7 @@ RSpec.describe "the Independent theme" do
       Theme.create!(slug: "independent",
                     settings: { "accent_color" => "#101010", "cover_height" => "tall", "body_font" => "sans" })
 
-      get "/kantan-dev"
+      get "/kantan-dev/"
 
       expect(response.body).to include("--accent: #101010;")
       expect(response.body).to include("--cover-pad: 35vh;")
@@ -246,11 +246,11 @@ RSpec.describe "the Independent theme" do
       get root_path
       expect(response.body).to include('class="post-list"', "Kantan Dev", "Continue reading")
 
-      get "/about"
+      get "/about/"
       expect(response.body).to include("About this blog")
       expect(response.body).not_to include("Continue reading")
 
-      get "/category/ai"
+      get "/category/ai/"
       expect(response.body).to include('<h1 class="page-title">AI</h1>')
     end
 
@@ -264,7 +264,7 @@ RSpec.describe "the Independent theme" do
         category = create(:category, name: hostile, slug: "ai")
         create_post.categories << category
 
-        get "/category/ai"
+        get "/category/ai/"
 
         expect(response.body).not_to include(%(<script>alert("x")</script>))
         expect(response.body).to include("&lt;script&gt;")
@@ -274,7 +274,7 @@ RSpec.describe "the Independent theme" do
         tag = create(:tag, name: hostile, slug: "ai")
         create_post.tags << tag
 
-        get "/tag/ai"
+        get "/tag/ai/"
 
         expect(response.body).not_to include(%(<script>alert("x")</script>))
         expect(response.body).to include("&lt;script&gt;")
@@ -284,16 +284,36 @@ RSpec.describe "the Independent theme" do
         category = create(:category, name: "AI", slug: "ai", description: hostile)
         create_post.categories << category
 
-        get "/category/ai"
+        get "/category/ai/"
 
         expect(response.body).not_to include(%(<script>alert("x")</script>))
       end
     end
 
+    # Each post and archive answers at one path, the one with the trailing slash,
+    # and redirects from the other. A link without the slash would send every
+    # crawler through that redirect. Something that built a link without the
+    # routes would show up here.
+    it "links posts and archives by their canonical path" do
+      post = create_post
+      post.categories << create(:category, name: "AI", slug: "ai")
+      post.tags << create(:tag, name: "LLM", slug: "llm")
+
+      hrefs = [ root_path, "/kantan-dev/", "/category/ai/" ].flat_map do |path|
+        get path
+        Nokogiri::HTML(response.body).css("a[href^='/']").map { |link| link["href"] }
+      end
+      paths = hrefs.map { |href| URI(href).path }
+                   .reject { |path| path == "/" || path.start_with?("/search", "/feed", "/themes/") }
+
+      expect(paths).to include("/kantan-dev/", "/category/ai/", "/tag/llm/")
+      expect(paths).to all(end_with("/"))
+    end
+
     it "renders imported block markup verbatim" do
       create_post(content: "<!-- wp:paragraph -->\n<p>Hi there.</p>\n<!-- /wp:paragraph -->")
 
-      get "/kantan-dev"
+      get "/kantan-dev/"
 
       expect(response.body).to include("<!-- wp:paragraph -->", "<p>Hi there.</p>")
     end

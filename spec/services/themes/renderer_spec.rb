@@ -146,7 +146,7 @@ RSpec.describe Themes::Renderer do
         "post" => "{{ 'hello' | post_url }} {{ 'ai' | category_url }} {{ 'llm' | tag_url }}"
       })
 
-      expect(described_class.call(bundle: theme, template: "post")).to eq("/hello /category/ai /tag/llm")
+      expect(described_class.call(bundle: theme, template: "post")).to eq("/hello/ /category/ai/ /tag/llm/")
     end
 
     # WordPress links months as /2026/07/; a theme passing the month number
@@ -157,7 +157,7 @@ RSpec.describe Themes::Renderer do
         "post" => "{{ 2026 | archive_url: 7 }} {{ '2026' | archive_url: '11' }}"
       })
 
-      expect(described_class.call(bundle: theme, template: "post")).to eq("/2026/07 /2026/11")
+      expect(described_class.call(bundle: theme, template: "post")).to eq("/2026/07/ /2026/11/")
     end
 
     it "builds the feed url" do

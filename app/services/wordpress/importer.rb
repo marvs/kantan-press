@@ -318,7 +318,10 @@ module Wordpress
         return if normalized_old == Redirect.normalize("/#{post.slug}")
 
         redirect = Redirect.find_or_initialize_by(from_path: normalized_old)
-        redirect.to_path = "/#{post.slug}"
+        # Through the route, which decides the canonical form (trailing slash
+        # included). A hand-built "/slug" would cost every old permalink a
+        # second hop.
+        redirect.to_path = Rails.application.routes.url_helpers.post_path(post.slug)
         redirect.save!
         track(:redirects, :created)
       rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
