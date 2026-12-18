@@ -40,6 +40,15 @@ RSpec.describe "the sign-in page" do
     end
   end
 
+  # A short address to type. It redirects rather than rendering the form, so
+  # the sign-in page keeps one address: a failed sign-in sends you back to
+  # /session/new either way.
+  it "is reachable at /login" do
+    get "/login"
+
+    expect(response).to redirect_to(new_session_path)
+  end
+
   it "renders a labelled form rather than the scaffold" do
     get new_session_path
 

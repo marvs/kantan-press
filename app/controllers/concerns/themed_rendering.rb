@@ -9,7 +9,9 @@ module ThemedRendering
   extend ActiveSupport::Concern
 
   private
-    def render_themed(template, fallback:, status: :ok, **assigns)
+    # head_html is markup the app adds before </head> for this page alone, such
+    # as a post's structured data. See #with_head_tags.
+    def render_themed(template, fallback:, status: :ok, head_html: nil, **assigns)
       selection = Theme.selection
       return render(fallback, status: status) if selection.nil?
 
@@ -20,12 +22,25 @@ module ThemedRendering
         assigns: theme_assigns(assigns)
       )
 
-      render html: html.html_safe, layout: false, status: status
+      render html: with_head_tags(html, head_html).html_safe, layout: false, status: status
     rescue Liquid::Error, Themes::Bundle::MissingTemplate => e
       raise e unless Rails.env.production?
 
       Rails.logger.error("Theme #{selection&.bundle&.slug} failed to render #{template}: #{e.class}: #{e.message}")
       render fallback, status: status
+    end
+
+    # Put in by the app rather than offered to themes as fields: the analytics
+    # tag on every page, and whatever the action passed as head_html. A theme
+    # that did not print a field would stop the counting, or hide the post from
+    # article results, and nothing on the page would show it.
+    #
+    # sub rather than gsub: a post can quote a </head> of its own further down.
+    def with_head_tags(html, head_html)
+      tags = [ head_html, helpers.google_analytics_tag ].compact
+      return html if tags.empty?
+
+      html.sub(%r{</head\s*>}i) { |closing| "#{tags.join}#{closing}" }
     end
 
     def theme_assigns(assigns)

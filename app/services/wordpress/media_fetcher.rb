@@ -49,8 +49,11 @@ module Wordpress
     # Percent escapes are decoded so the stored key is the real filename, while
     # the URLs left in post content keep their original encoding and still
     # resolve through the CDN.
+    #
+    # A filename with raw non-ASCII characters is encoded first, so it lands on
+    # the same key as its percent-encoded spelling: one image, not two.
     def self.key_for(url)
-      path = URI.parse(url.to_s).path.to_s
+      path = KantanPress::EncodedUrl.call(url).path.to_s
       return nil if path.blank?
 
       URI::DEFAULT_PARSER.unescape(path).delete_prefix("/")
@@ -60,7 +63,9 @@ module Wordpress
 
     private
       def http_get(url, redirects_left: MAX_REDIRECTS)
-        uri = URI.parse(url)
+        # Encoded as a browser would, so a filename with accented letters is
+        # requested as the UTF-8 escapes the old server expects.
+        uri = KantanPress::EncodedUrl.call(url)
         raise FetchError, "unsupported scheme for #{url.inspect}" unless uri.is_a?(URI::HTTP)
 
         response = Net::HTTP.start(uri.host, uri.port,
@@ -76,7 +81,10 @@ module Wordpress
         when Net::HTTPRedirection
           raise FetchError, "too many redirects for #{url}" if redirects_left.zero?
 
-          http_get(URI.join(url, response["location"]).to_s, redirects_left: redirects_left - 1)
+          # Joined onto the parsed URI, not the raw string, and with the
+          # location encoded too: either can hold non-ASCII, which URI.join refuses.
+          location = KantanPress::EncodedUrl.encode(response["location"])
+          http_get(URI.join(uri.to_s, location).to_s, redirects_left: redirects_left - 1)
         else
           raise FetchError, "#{response.code} #{response.message} for #{url}"
         end

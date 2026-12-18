@@ -113,7 +113,7 @@ RSpec.describe "Admin::Posts" do
 
       get admin_posts_path
 
-      expect(response.body).to include(%(href="/#{published.slug}"))
+      expect(response.body).to include(%(href="/#{published.slug}/"))
       expect(response.body).to include("View")
     end
 

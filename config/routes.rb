@@ -1,6 +1,12 @@
 Rails.application.routes.draw do
   resource :session
 
+  # A short address for the sign-in page. A redirect rather than a second route
+  # to sessions#new, so the form keeps one address — a failed sign-in returns to
+  # /session/new anyway. Above the catch-all, so a post can no longer take the
+  # slug "login".
+  get "login", to: redirect("/session/new")
+
   namespace :admin do
     root to: "posts#index"
 
@@ -27,6 +33,14 @@ Rails.application.routes.draw do
     resources :comments, only: [ :index, :update, :destroy ]
 
     resource :settings, only: [ :show, :update ]
+
+    # The signed-in user's own account. update saves the display name; the
+    # email and the password each have an action of their own because each
+    # asks for the current password and does something different on success.
+    resource :profile, only: [ :show, :update ] do
+      patch :email
+      patch :password
+    end
 
     # Its own resource rather than another settings field: a file upload needs
     # a multipart form of its own, and removal needs a verb the settings form
@@ -67,6 +81,12 @@ Rails.application.routes.draw do
 
   get "feed", to: "posts#feed", defaults: { format: :atom }, as: :feed
 
+  # The sitemap search engines read. Unlike the routes above it costs no slug:
+  # format: false makes ".xml" part of the literal path, so only /sitemap.xml
+  # matches and /sitemap is still free for a post.
+  get "sitemap.xml", to: "sitemaps#show", as: :sitemap,
+      format: false, defaults: { format: :xml }
+
   # Article search. Above the catch-all like everything else in this section;
   # the cost is that a post can no longer take the slug "search".
   resource :search, only: [ :show ]
@@ -75,16 +95,27 @@ Rails.application.routes.draw do
   # needs a controller to reach it. Above the catch-all, at the same cost.
   get "favicon", to: "favicons#show", as: :favicon
 
-  get "category/:slug", to: "categories#show", as: :category
-  get "tag/:slug", to: "tags#show", as: :tag
+  # Posts and archives keep WordPress's trailing slash, so a page that moved
+  # here changed its domain and nothing else. This block is the one place that
+  # decides it: a route default reaches every named helper (post_path,
+  # category_url, the drops and Liquid filters, the sitemap, the feed), and
+  # Rails appends the slash when it builds the URL. Each controller redirects
+  # the slash-less form with CanonicalPath.
+  #
+  # The side effect is params[:trailing_slash] = true on these routes. Nothing
+  # reads it.
+  defaults trailing_slash: true do
+    get "category/:slug", to: "categories#show", as: :category
+    get "tag/:slug", to: "tags#show", as: :tag
 
-  # Monthly archives, matching WordPress's /YYYY/MM/ sidebar links.
-  get "/:year/:month", to: "archives#show",
-      constraints: { year: /\d{4}/, month: /\d{1,2}/ }, as: :archive
+    # Monthly archives, matching WordPress's /YYYY/MM/ sidebar links.
+    get "/:year/:month", to: "archives#show",
+        constraints: { year: /\d{4}/, month: /\d{1,2}/ }, as: :archive
 
-  # Catch-all for post and page slugs. Declared late so it can't shadow
-  # anything above it, and constrained so it never swallows asset paths.
-  get "/:slug", to: "posts#show", as: :post, constraints: { slug: %r{[^/.]+} }
+    # Catch-all for post and page slugs. Declared late so it can't shadow
+    # anything above it, and constrained so it never swallows asset paths.
+    get "/:slug", to: "posts#show", as: :post, constraints: { slug: %r{[^/.]+} }
+  end
 
   # Deeper legacy paths — WordPress date-based permalinks, attachment pages —
   # get one last chance to resolve through the redirect table.

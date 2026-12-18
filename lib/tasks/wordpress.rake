@@ -1,4 +1,20 @@
 namespace :wordpress do
+  # What becomes of the downloads a task has just queued. Solid Queue keeps them
+  # in the database for the app to pick up. The async adapter, which development
+  # uses, runs them on threads of this process, so they die with the task, and
+  # bin/jobs cannot help: development has no Solid Queue tables.
+  downloads_note = lambda do
+    if ActiveJob::Base.queue_adapter.is_a?(ActiveJob::QueueAdapters::AsyncAdapter)
+      <<~NOTE.indent(2)
+        Development runs jobs inside the process that queued them, so these
+        downloads stop when this task exits. Start the server and upload the
+        export at /admin/imports/new to download the images.
+      NOTE
+    else
+      "  Check progress with `bin/rails wordpress:media_status`."
+    end
+  end
+
   desc "Import a WordPress WXR export: rake wordpress:import[path/to/export.xml]"
   task :import, [ :path ] => :environment do |_task, args|
     path = args[:path] or abort "usage: rake wordpress:import[path/to/export.xml]"
@@ -14,7 +30,7 @@ namespace :wordpress do
 
     result = Wordpress::Importer.new(
       path: path,
-      legacy_site_url: ENV["KANTAN_LEGACY_SITE_URL"],
+      legacy_site_url: KantanPress::Config.legacy_site_url,
       author: User.first
     ).call
 
@@ -30,14 +46,18 @@ namespace :wordpress do
     end
 
     pending = MediaItem.awaiting_fetch.count
-    puts "\n  #{pending} image(s) queued for download. Run `bin/jobs` to process them."
+    puts "\n  #{pending} image(s) queued for download."
+    puts downloads_note.call if pending.positive?
   end
 
   desc "Re-enqueue every image that has not been stored yet"
   task retry_media: :environment do
     items = MediaItem.awaiting_fetch
     items.find_each { |item| Wordpress::FetchMediaJob.perform_later(item.id) }
-    puts "Re-enqueued #{items.count} image(s)."
+
+    count = items.count
+    puts "Re-enqueued #{count} image(s)."
+    puts downloads_note.call if count.positive?
   end
 
   desc "Check every stored image is really in the object store: rake wordpress:verify_media[reset]"
@@ -61,9 +81,47 @@ namespace :wordpress do
     puts "    ..." if result.missing.size > 20
 
     if reset
-      puts "\n  Reset to pending. Run `bin/rails wordpress:retry_media` then `bin/jobs` to re-fetch."
+      puts "\n  Reset to pending. Run `bin/rails wordpress:retry_media` to re-fetch."
     else
       puts "\n  Re-run as `rake wordpress:verify_media[reset]` to queue them for re-fetching."
+    end
+  end
+
+  desc "Point links between posts at this site instead of the old domain: rake wordpress:rewrite_links[apply]"
+  task :rewrite_links, [ :apply ] => :environment do |_task, args|
+    apply = args[:apply].to_s == "apply"
+    legacy_site_url = KantanPress::Config.legacy_site_url
+
+    # The import can read the old address out of the export file; this task
+    # has no file, so the setting is the only source.
+    if legacy_site_url.blank?
+      abort "KANTAN_LEGACY_SITE_URL is not set — there is no old site address to look for."
+    end
+
+    # The hosts exactly as the rewriter will compare them. A value with no
+    # scheme ("techandfi.com") parses to no host at all, and the run would
+    # then report every post as clean.
+    hosts = Wordpress::ContentRewriter.new(legacy_site_url: legacy_site_url).legacy_hosts
+    if hosts.empty?
+      abort "KANTAN_LEGACY_SITE_URL must be a full address such as https://techandfi.com, not #{legacy_site_url.inspect}."
+    end
+
+    puts "Checking #{Post.count} post(s) for links to #{hosts.join(', ')}..."
+    result = Wordpress::LegacyLinkRewriter.call(legacy_site_url: legacy_site_url, apply: apply)
+
+    if result.changed.empty?
+      puts "  none link to the old site."
+      next
+    end
+
+    puts "  #{result.changed.size} of #{result.checked} post(s) link to the old site:"
+    result.changed.first(20).each { |post| puts "    #{post.slug}" }
+    puts "    ..." if result.changed.size > 20
+
+    if apply
+      puts "\n  Rewrote the links in #{result.changed.size} post(s)."
+    else
+      puts "\n  Re-run as `rake wordpress:rewrite_links[apply]` to rewrite them."
     end
   end
 
@@ -71,7 +129,8 @@ namespace :wordpress do
   task media_status: :environment do
     MediaItem.group(:status).count.sort.each { |status, count| puts format("  %-8s %d", status, count) }
 
-    failed = MediaItem.failed.limit(10)
+    # A failed fetch updates the row, so updated_at is when it last failed.
+    failed = MediaItem.failed.order(updated_at: :desc).limit(10)
     if failed.any?
       puts "\n  most recent failures:"
       failed.each { |item| puts "    #{item.key}: #{item.fetch_error}" }

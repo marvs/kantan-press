@@ -15,7 +15,7 @@ RSpec.describe "theme drops" do
       drop = described_class.new(post)
 
       expect(render("{{ post.title }}|{{ post.slug }}|{{ post.url }}", "post" => drop))
-        .to eq("Kantan Dev|kantan-dev|/kantan-dev")
+        .to eq("Kantan Dev|kantan-dev|/kantan-dev/")
     end
 
     it "escapes a title that contains markup" do
@@ -76,7 +76,7 @@ RSpec.describe "theme drops" do
         "post" => described_class.new(post)
       )
 
-      expect(output).to eq("AI@/category/aiLLM@/tag/llm")
+      expect(output).to eq("AI@/category/ai/LLM@/tag/llm/")
     end
 
     it "exposes a stored featured image, and nothing for an unstored one" do
@@ -94,6 +94,22 @@ RSpec.describe "theme drops" do
     it "says whether it is a page" do
       expect(render("{{ post.page }}", "post" => described_class.new(create(:post, :page)))).to eq("true")
       expect(render("{{ post.page }}", "post" => described_class.new(post))).to eq("false")
+    end
+
+    describe "author_name" do
+      it "is the author's display name, escaped" do
+        author = create(:user, display_name: "<b>Marvin</b>")
+
+        expect(render("{{ post.author_name }}", "post" => described_class.new(create(:post, author: author))))
+          .to eq("&lt;b&gt;Marvin&lt;/b&gt;")
+      end
+
+      it "falls back to the part of the email before the @, never the whole address" do
+        author = create(:user, email_address: "marvin@example.com", display_name: nil)
+
+        expect(render("{{ post.author_name }}", "post" => described_class.new(create(:post, author: author))))
+          .to eq("marvin")
+      end
     end
 
     it "does not expose the underlying record or anything undeclared" do
@@ -126,6 +142,12 @@ RSpec.describe "theme drops" do
 
       expect(render("{{ comment.author_url }}", "comment" => described_class.new(comment)))
         .to eq("https://example.com/me")
+    end
+
+    it "drops an author URL that does not parse" do
+      comment = create(:comment, author_url: "http://exa mple.com/<b>")
+
+      expect(render("{{ comment.author_url }}", "comment" => described_class.new(comment))).to eq("")
     end
   end
 
@@ -219,6 +241,41 @@ RSpec.describe "theme drops" do
 
       expect(render("{{ site.title }}", "site" => described_class.new)).to eq("&lt;b&gt;Blog&lt;/b&gt;")
     end
+
+    it "lists published pages by title, leaving out drafts and posts" do
+      create(:post, :page, title: "Now")
+      create(:post, :page, title: "About")
+      create(:post, :page, :draft, title: "Secret plans")
+      create(:post, title: "Not a page")
+
+      output = render("{% for p in site.pages %}[{{ p.title }}]{% endfor %}", "site" => described_class.new)
+
+      expect(output).to eq("[About][Now]")
+    end
+  end
+
+  # post.categories and post.tags hand over plain rows, without the count that
+  # site.categories selects alongside them, so the drop counts for itself.
+  describe "a term reached other than through site" do
+    def create_posts_in_every_state(**terms)
+      create(:post, **terms)
+      create(:post, :draft, **terms)
+      create(:post, :scheduled, **terms)
+    end
+
+    it "counts only the live posts in a category" do
+      category = create(:category)
+      create_posts_in_every_state(categories: [ category ])
+
+      expect(Themes::Drops::CategoryDrop.new(category).post_count).to eq(1)
+    end
+
+    it "counts only the live posts with a tag" do
+      tag = create(:tag)
+      create_posts_in_every_state(tags: [ tag ])
+
+      expect(Themes::Drops::TagDrop.new(tag).post_count).to eq(1)
+    end
   end
 
   describe Themes::Drops::PageDrop do
@@ -240,6 +297,13 @@ RSpec.describe "theme drops" do
       drop = described_class.new(title: "The Stoic Engineer")
 
       expect(render("{{ page.browser_title }}", "page" => drop)).to eq("The Stoic Engineer")
+    end
+
+    it "exposes the published time, and nothing for a page that has none" do
+      dated = described_class.new(title: "Live On", published_time: "2026-07-30T14:47:00Z")
+
+      expect(render("{{ page.published_time }}", "page" => dated)).to eq("2026-07-30T14:47:00Z")
+      expect(render("{% if page.published_time %}set{% endif %}", "page" => described_class.new(title: "Home"))).to eq("")
     end
 
     it "falls back to the site title when the page has none" do

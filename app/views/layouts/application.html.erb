@@ -14,6 +14,10 @@
     <%= site_favicon_tag %>
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
+
+    <%# The sign-in page shares this layout and opts out: it is the way into the
+        admin, not part of the site readers visit. %>
+    <%= google_analytics_tag unless content_for?(:skip_analytics) %>
   </head>
 
   <body class="site">

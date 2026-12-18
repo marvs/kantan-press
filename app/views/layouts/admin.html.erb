@@ -25,6 +25,7 @@
       </nav>
       <div class="admin-account">
         <a href="<%= root_path %>" target="_blank" rel="noopener">View site</a>
+        <%= link_to "Profile", admin_profile_path %>
         <%= button_to "Sign out", session_path, method: :delete, class: "linkish" %>
       </div>
     </header>

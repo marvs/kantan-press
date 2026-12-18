@@ -1,0 +1,121 @@
+<% content_for :title, "Profile" %>
+
+<div class="admin-head">
+  <h1>Profile</h1>
+</div>
+
+<div class="row">
+  <div class="main">
+    <div class="card">
+      <div class="card-head">Display name</div>
+      <div class="card-body">
+        <% errors = @errors.fetch("profile", {}) %>
+        <%= form_with url: admin_profile_path, method: :patch do |form| %>
+          <div class="field">
+            <%= label_tag "profile_display_name", "Display name" %>
+            <%= text_field_tag "profile[display_name]", @user.display_name,
+                  id: "profile_display_name", autocomplete: "name" %>
+            <% if errors["display_name"] %>
+              <p class="field-error"><%= errors["display_name"] %>.</p>
+            <% else %>
+              <p class="hint">
+                Shown as the author of your posts and in the feed. Leave blank to
+                use the part of your email address before the @.
+              </p>
+            <% end %>
+          </div>
+
+          <%= form.submit "Save display name", class: "btn" %>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">Email address</div>
+      <div class="card-body">
+        <% errors = @errors.fetch("email_change", {}) %>
+        <%= form_with url: email_admin_profile_path, method: :patch do |form| %>
+          <div class="field">
+            <%= label_tag "email_change_email_address", "Email address" %>
+            <%= email_field_tag "email_change[email_address]", @submitted_email || @user.email_address,
+                  id: "email_change_email_address", autocomplete: "username", required: true %>
+            <% if errors["email_address"] %>
+              <p class="field-error"><%= errors["email_address"] %>.</p>
+            <% else %>
+              <p class="hint">You sign in with this address.</p>
+            <% end %>
+          </div>
+
+          <div class="field">
+            <%= label_tag "email_change_current_password", "Current password" %>
+            <%= password_field_tag "email_change[current_password]", nil,
+                  id: "email_change_current_password", autocomplete: "current-password", required: true %>
+            <% if errors["current_password"] %>
+              <p class="field-error"><%= errors["current_password"] %>.</p>
+            <% end %>
+          </div>
+
+          <%= form.submit "Change email address", class: "btn" %>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">Password</div>
+      <div class="card-body">
+        <% errors = @errors.fetch("password_change", {}) %>
+        <%= form_with url: password_admin_profile_path, method: :patch do |form| %>
+          <%# Unnamed, so it is never submitted. It tells a password manager
+              which account the new password belongs to. %>
+          <input type="email" value="<%= @user.email_address %>" autocomplete="username" hidden>
+
+          <div class="field">
+            <%= label_tag "password_change_current_password", "Current password" %>
+            <%= password_field_tag "password_change[current_password]", nil,
+                  id: "password_change_current_password", autocomplete: "current-password", required: true %>
+            <% if errors["current_password"] %>
+              <p class="field-error"><%= errors["current_password"] %>.</p>
+            <% end %>
+          </div>
+
+          <div class="field">
+            <%= label_tag "password_change_password", "New password" %>
+            <%= password_field_tag "password_change[password]", nil,
+                  id: "password_change_password", autocomplete: "new-password", required: true %>
+            <% if errors["password"] %>
+              <p class="field-error"><%= errors["password"] %>.</p>
+            <% end %>
+          </div>
+
+          <div class="field">
+            <%= label_tag "password_change_password_confirmation", "Confirm new password" %>
+            <%= password_field_tag "password_change[password_confirmation]", nil,
+                  id: "password_change_password_confirmation", autocomplete: "new-password", required: true %>
+            <% if errors["password_confirmation"] %>
+              <p class="field-error"><%= errors["password_confirmation"] %>.</p>
+            <% else %>
+              <p class="hint">Changing it signs out every other browser signed in as you.</p>
+            <% end %>
+          </div>
+
+          <%= form.submit "Change password", class: "btn" %>
+        <% end %>
+      </div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <div class="card-head">If you forget your password</div>
+      <div class="card-body" style="font-size:0.86rem;line-height:1.6">
+        <p style="margin-top:0">
+          Kantan Press sends no email, so there is no reset link. Keep this
+          password in a password manager.
+        </p>
+        <p style="margin-bottom:0">
+          If you do lose it, set a new one from the Rails console on the server.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>

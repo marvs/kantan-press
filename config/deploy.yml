@@ -56,7 +56,8 @@ env:
     KANTAN_MEDIA_BASE_URL: https://cdn.example.com
 
     # The site the WordPress export came from, used to find URLs to rewrite.
-    KANTAN_LEGACY_SITE_URL: https://example.com
+    # Include the scheme: a bare host is refused by wordpress:rewrite_links.
+    KANTAN_LEGACY_SITE_URL: https://techandfi.com
 
     # Cloudflare R2's S3-compatible API. Region is always "auto" for R2.
     KANTAN_S3_ENDPOINT: https://<account-id>.r2.cloudflarestorage.com
@@ -103,7 +104,7 @@ builder:
   #
   # # Pass arguments and secrets to the Docker build process
   # args:
-  #   RUBY_VERSION: 4.0.3
+  #   RUBY_VERSION: 4.0.10
   # secrets:
   #   - GITHUB_TOKEN
   #   - RAILS_MASTER_KEY

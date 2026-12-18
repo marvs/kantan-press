@@ -3,6 +3,9 @@ class TagsController < ApplicationController
 
   def show
     @tag = Tag.find_by!(slug: params[:slug])
+    redirect_to_canonical_path(tag_path(@tag.slug))
+    return if performed?
+
     @posts = @tag.posts.live.newest_first.includes(:author, :categories, :featured_media_item)
 
     render_themed("archive", fallback: :show,

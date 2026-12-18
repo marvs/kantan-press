@@ -223,7 +223,7 @@ RSpec.describe "Admin::Themes" do
         create(:post, slug: "hello")
 
         patch admin_theme_path("independent"), params: { settings: { accent_color: "#101010" } }
-        get "/hello"
+        get "/hello/"
 
         expect(response.body).to include("accent=#101010")
       end

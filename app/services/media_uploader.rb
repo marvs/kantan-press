@@ -16,14 +16,19 @@ class MediaUploader
   end
 
   def call(upload)
-    raise Error, "No file was received." if upload.blank?
+    # params[:file] is whatever the request sent; a hand-made POST can make it
+    # a string, which has no name or type to check.
+    raise Error, "No file was received." unless upload.respond_to?(:original_filename)
 
     content_type = normalize_type(upload)
     raise Error, "#{content_type} is not an allowed image type." unless PERMITTED_TYPES.include?(content_type)
 
+    # Checked before reading: a cap applied once the bytes are already a Ruby
+    # string caps nothing that matters.
+    raise Error, "File is larger than #{MAX_BYTES / 1.megabyte}MB." if upload.size > MAX_BYTES
+
     body = upload.read
     raise Error, "File is empty." if body.blank?
-    raise Error, "File is larger than #{MAX_BYTES / 1.megabyte}MB." if body.bytesize > MAX_BYTES
 
     key = unique_key_for(upload.original_filename)
     @store.upload(key: key, io: StringIO.new(body), content_type: content_type)

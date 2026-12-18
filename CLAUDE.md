@@ -53,6 +53,9 @@ other commands.
   around each request, but nothing resets it around each example — without it a
   memoised value leaks into the next test, which shows up as a spec that passes
   alone and fails in its file.
+- The test cache is `:null_store`, so a `rate_limit` never trips on its own.
+  Stub `Rails.cache.increment` to return a count over the limit;
+  `spec/requests/admin/profile_spec.rb` is the example.
 
 ## Text and escaping — bugs the codebase has already had
 
@@ -64,6 +67,14 @@ other commands.
   strips tags, decodes entities and squishes.
 - Post bodies are the author's own content and are emitted raw. Anything the
   public wrote (comment bodies) is sanitized.
+- **Public output names a user by `User#byline`, never by `email_address`.** The
+  email is the sign-in name; the Atom feed once published it in every entry.
+- **Store a link to the site's own page as a local path** (`/slug/`), never with
+  a host, so a domain move needs no content rewrite. The feed's `xml:base`
+  resolves it. `Wordpress::ContentRewriter#rewrite_links` is the worked example.
+- **To rewrite stored block markup, change values the block reads from its
+  HTML** (an `href`). Leave the JSON in `<!-- wp:… -->` comments alone:
+  Gutenberg marks a block invalid when the JSON and the HTML disagree.
 
 ## Themes
 
@@ -90,6 +101,11 @@ See `docs/THEMES.md` for the theme-author contract and
   feature renders it instead of raising.
 - **`Themes::Bundle#asset_path` is the only place path safety is decided.** New
   code that reads a file out of a theme goes through it rather than re-checking.
+- **Markup every public page must carry is added by the app, not printed by the
+  theme, when nobody would notice it missing.** `ThemedRendering#with_head_tags`
+  puts the analytics tag, and any per-page `render_themed(head_html:)` such as a
+  post's JSON-LD, before `</head>`; as a drop field it would silently vanish
+  under any theme that does not print it. The ERB views need it as well.
 - A theme error raises outside production and falls back to the ERB views inside
   it. Keep the ERB views working.
 
@@ -122,7 +138,15 @@ See `docs/THEMES.md` for the theme-author contract and
   matters.
 - **`params[:file]` is not necessarily a file.** Guard on
   `respond_to?(:original_filename)` before touching it, or a hand-made POST
-  turns into a 500.
+  turns into a 500. The reverse holds too: `permit` drops a hash but lets an
+  uploaded file through as a scalar, so a text field may not be a `String`.
+- **Re-authenticate with `password_challenge`, passed as `.to_s`.**
+  `has_secure_password` checks it on save against the old digest, but skips the
+  check when it is `nil`. It also ignores a blank new `password`, so refuse one
+  explicitly. `Profiles::ChangePassword` is the worked example.
+- **`rate_limit` keys on `request.remote_ip` by default.** For a signed-in action
+  pass `by: -> { Current.user.id }`: behind Cloudflare the IP is a shared edge,
+  and a stolen cookie gets a fresh count from each new address.
 - **Per-process caches are read by several Puma threads.** Use
   `Concurrent::Map`, not `Hash`.
 - **Cache filesystem scans on a directory's mtime**, and only in production, so
@@ -148,6 +172,10 @@ See `docs/THEMES.md` for the theme-author contract and
   the app was pointed at S3. `retry_media` skips such rows because they are not
   `awaiting_fetch`. `bin/rails wordpress:verify_media` is the check;
   `[reset]` queues what it finds.
+- **A rake task that changes data reports by default** and writes only when
+  given an argument (`[reset]`, `[apply]`). A bulk edit runs in one transaction
+  and saves through `update!`, so derived columns such as `content_plain` stay
+  fresh. `wordpress:rewrite_links` is the worked example.
 - **Reading values out of someone else's CSS: keep the media-query context.**
   A base-level declaration is often the small-screen case that a later
   breakpoint overrides.

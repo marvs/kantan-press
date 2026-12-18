@@ -13,7 +13,7 @@ module Themes
       def published_at = @post.published_at
       def updated_at = @post.updated_at
       def page = @post.type_page?
-      def author_name = h(@post.author&.email_address.to_s.split("@").first)
+      def author_name = h(@post.author&.byline.to_s)
 
       # The author's own content, emitted exactly as WordPress served it. The
       # embed pass is the one transformation, matching PostsHelper#render_post_body.

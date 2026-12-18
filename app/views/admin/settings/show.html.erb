@@ -42,6 +42,23 @@
             <% end %>
           </div>
 
+          <div class="field">
+            <%= label_tag "settings_google_analytics_id", "Google Analytics ID" %>
+            <%= text_field_tag "settings[google_analytics_id]", @settings["google_analytics_id"],
+                  id: "settings_google_analytics_id", placeholder: "G-XXXXXXXXXX", autocomplete: "off",
+                  spellcheck: false, style: "max-width:16rem" %>
+            <% if @errors["google_analytics_id"] %>
+              <p class="hint" style="color:var(--danger)">
+                Google Analytics ID <%= @errors["google_analytics_id"] %>.
+              </p>
+            <% else %>
+              <p class="hint">
+                Optional. The measurement ID of a GA4 web stream. Counts visits
+                to the public site, but not your own while you are signed in.
+              </p>
+            <% end %>
+          </div>
+
           <%= form.submit "Save settings", class: "btn" %>
         <% end %>
       </div>
