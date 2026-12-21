@@ -302,6 +302,48 @@ module Wordpress
           parent = by_wp_id[source.wp_parent_id]
           child.update(parent: parent) if child && parent
         end
+
+        trash_comments(post, item, by_wp_id)
+      end
+
+      # A comment in the WordPress Trash goes into the Trash here, with its
+      # replies, as the admin's Trash button does. WordPress leaves those
+      # replies approved but stops showing them. Here a reply left out would
+      # show as a top-level comment, and Delete forever would take it unasked.
+      # One import is one action, so every comment it trashes gets one time,
+      # whatever order the export lists them in.
+      #
+      # First, trash_new_replies does the same for a comment already in the
+      # Trash here: a newer export can hold a new reply to it. Together they
+      # keep every reply of a trashed comment in the Trash, which Delete
+      # forever relies on.
+      #
+      # It runs after the threading pass, so the replies are known. It never
+      # takes a comment out of the Trash: the admin may have trashed it here,
+      # after the export was made. Comments::Trash moves only comments outside
+      # the Trash, so a second import keeps the time of the first.
+      def trash_comments(post, item, by_wp_id)
+        trash_new_replies(post)
+
+        at = Time.current
+        item.comments.each do |source|
+          comment = by_wp_id[source.wp_comment_id] if source.trashed
+          Comments::Trash.call(comment, at: at) if comment
+        end
+      end
+
+      # A reply outside the Trash whose parent is in it takes the parent's
+      # time, one level a pass. Restore brings back the comments that share a
+      # time, so the reply then comes back with the comment it answers, and
+      # never while that comment stays. Each pass trashes at least one comment,
+      # so the loop ends.
+      def trash_new_replies(post)
+        loop do
+          replies = post.comments.kept.where(parent_id: post.comments.trashed.select(:id)).includes(:parent).to_a
+          break if replies.empty?
+
+          replies.each { |reply| reply.update_columns(trashed_at: reply.parent.trashed_at) }
+        end
       end
 
       # If the old permalink structure differs from "/slug" — date-based URLs,

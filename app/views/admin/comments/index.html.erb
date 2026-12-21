@@ -5,39 +5,71 @@
 </div>
 
 <div class="filters">
-  <%= link_to "All (#{@counts.values.sum})", admin_comments_path,
-        class: params[:approved].blank? ? "active" : nil %>
-  <%= link_to "Approved (#{@counts.fetch(true, 0)})", admin_comments_path(approved: true),
-        class: params[:approved] == "true" ? "active" : nil %>
-  <%= link_to "Held (#{@counts.fetch(false, 0)})", admin_comments_path(approved: false),
-        class: params[:approved] == "false" ? "active" : nil %>
+  <%= link_to "All (#{@counts[:all]})", admin_comments_path, class: ("active" if @status.nil?) %>
+  <%= link_to "Approved (#{@counts[:approved]})", admin_comments_path(status: "approved"),
+        class: ("active" if @status == "approved") %>
+  <%= link_to "Held (#{@counts[:held]})", admin_comments_path(status: "held"),
+        class: ("active" if @status == "held") %>
+  <%= link_to "Trash (#{@counts[:trash]})", admin_comments_path(status: "trash"),
+        class: ("active" if @status == "trash") %>
 </div>
 
-<% if @comments.any? %>
+<% if @status == "trash" %>
+  <% if @groups.any? %>
+    <table class="index">
+      <thead><tr><th>Author</th><th>Comment</th><th>On</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <%# Restore and Delete forever act on the whole thread, so only its
+            first comment carries them. %>
+        <% @groups.each do |group| %>
+          <tr>
+            <%= render "cells", comment: group.comment %>
+            <td>
+              <%= button_to "Restore", restore_admin_comment_path(group.comment), method: :patch,
+                    class: "btn btn-secondary btn-small" %>
+              <%= button_to "Delete forever", admin_comment_path(group.comment), method: :delete,
+                    class: "btn btn-danger btn-small",
+                    form: { data: { turbo_confirm: delete_forever_confirm(group.replies.size) } } %>
+            </td>
+          </tr>
+          <% group.replies.each do |entry| %>
+            <tr class="is-reply">
+              <%= render "cells", comment: entry.comment, reply: true %>
+              <td></td>
+            </tr>
+          <% end %>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <div class="card"><div class="card-body empty">The Trash is empty.</div></div>
+  <% end %>
+<% elsif @comments.any? %>
   <table class="index">
     <thead><tr><th>Author</th><th>Comment</th><th>On</th><th>Status</th><th></th></tr></thead>
     <tbody>
       <% @comments.each do |comment| %>
         <tr>
-          <td>
-            <%= comment.author_name.presence || "Anonymous" %>
-            <div class="muted"><%= comment.author_email %></div>
-          </td>
-          <td><%= truncate(comment.content.to_s, length: 140) %></td>
-          <td class="muted"><%= link_to comment.post.title, edit_admin_post_path(comment.post) %></td>
-          <td><%= status_pill(comment.approved? ? "published" : "pending") %></td>
+          <%= render "cells", comment: comment %>
           <td>
             <%= button_to comment.approved? ? "Hold" : "Approve",
                   admin_comment_path(comment, approved: !comment.approved?), method: :patch,
                   class: "btn btn-secondary btn-small" %>
-            <%= button_to "Delete", admin_comment_path(comment), method: :delete,
-                  class: "btn btn-danger btn-small",
-                  form: { data: { turbo_confirm: "Delete this comment?" } } %>
+            <%= button_to "Trash", trash_admin_comment_path(comment), method: :patch,
+                  class: "btn btn-secondary btn-small" %>
           </td>
         </tr>
       <% end %>
     </tbody>
   </table>
 <% else %>
-  <div class="card"><div class="card-body empty">No comments.</div></div>
+  <div class="card"><div class="card-body empty"><%= @status ? "No #{@status} comments." : "No comments." %></div></div>
+<% end %>
+
+<% if @total_pages > 1 %>
+  <nav class="pagination" aria-label="Pages">
+    <span><%= link_to "← Newer", admin_comments_path(status: @status, page: @page - 1) if @page > 1 %></span>
+    <span class="muted">Page <%= @page %> of <%= @total_pages %></span>
+    <span><%= link_to "Older →", admin_comments_path(status: @status, page: @page + 1) if @page < @total_pages %></span>
+  </nav>
 <% end %>

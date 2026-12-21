@@ -1,4 +1,6 @@
 class PostsController < ApplicationController
+  include PostRendering
+
   allow_unauthenticated_access
 
   def index
@@ -30,10 +32,7 @@ class PostsController < ApplicationController
       redirect_to_canonical_path(post_path(@post.slug))
       return if performed?
 
-      return render_themed(@post.type_page? ? "page" : "post", fallback: :show,
-                           head_html: helpers.article_structured_data_tag(@post),
-                           page: post_page_drop(@post),
-                           post: Themes::Drops::PostDrop.new(@post))
+      return render_post(@post, parent: reply_parent(@post))
     end
 
     # An old permalink structure (date-based URLs, renamed slugs) resolves here.
@@ -51,18 +50,4 @@ class PostsController < ApplicationController
       format.atom
     end
   end
-
-  private
-    # The head metadata the ERB view used to set with content_for, moved here so
-    # it does not depend on a theme author remembering the og: tags.
-    def post_page_drop(post)
-      Themes::Drops::PageDrop.new(
-        title: post.title,
-        description: helpers.excerpt_plain_text(post, length: 160),
-        canonical_url: post_url(post.slug),
-        image_url: (post.featured_media_item.url if post.featured_media_item&.stored?),
-        kind: "article",
-        published_time: post.published_at&.utc&.iso8601
-      )
-    end
 end

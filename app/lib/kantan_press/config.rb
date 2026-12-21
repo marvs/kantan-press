@@ -50,8 +50,36 @@ module KantanPress
       value if value.to_s.match?(GOOGLE_ANALYTICS_ID_FORMAT)
     end
 
+    # Whether a reader's new comment shows at once. Off by default: a comment
+    # waits on the admin's Comments page until it is approved. Compared with
+    # "1" because the settings form stores "1" or "0", and "0" has to win over
+    # an ENV value of "1" — it is a choice the admin made, not a blank.
+    def publish_new_comments?
+      site_setting(:publish_new_comments) == "1"
+    end
+
     def site_setting(name)
       SiteSetting.get(name).presence || setting(name).presence
+    end
+
+    # --- Cloudflare Turnstile --------------------------------------------
+    #
+    # The captcha on the comment form. Operator settings, not site settings:
+    # the secret key is a credential, so it stays in ENV or credentials and is
+    # never writable from the admin.
+
+    def turnstile_site_key
+      setting(:turnstile_site_key)
+    end
+
+    def turnstile_secret_key
+      setting(:turnstile_secret_key)
+    end
+
+    # The comment form needs both keys. Without them no post shows a form and
+    # the endpoint answers 404, so the site never has an unprotected form.
+    def comments_open?
+      turnstile_site_key.present? && turnstile_secret_key.present?
     end
 
     # Host the site was exported from, e.g. "https://techandfi.com". The

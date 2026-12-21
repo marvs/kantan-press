@@ -18,6 +18,8 @@ It runs on Rails 8.1 and SQLite, and deploys to a single server with Kamal.
 - Search, category, tag and monthly archives, an Atom feed and a sitemap
 - Scheduled posts
 - Optional Google Analytics
+- Reader comments and replies, protected by Cloudflare Turnstile and held for
+  approval by default. A trashed comment waits in the Trash until you delete it.
 - No JavaScript build step
 
 See [Limitations](#limitations) for what it doesn't do.
@@ -71,7 +73,7 @@ ID and updated, which **overwrites any edits you made to them** in Kantan Press.
 | Posts and pages | Imported with their markup unchanged, apart from image addresses and links to the old site. All are credited to the first user. |
 | Status | Published posts stay published. Drafts, pending, private and scheduled posts become drafts. |
 | Categories and tags | Imported, including nested categories |
-| Comments | Imported with replies and approval status |
+| Comments | Imported with replies and approval status. A comment in the WordPress Trash goes into the Trash, with its replies. |
 | Images | Every attachment, plus any resized copy that a post uses. Files keep their `wp-content/uploads/…` path. |
 | Featured images | Kept |
 | Old URLs | Redirected with a 301 if the address changed. `/?p=123` links also work. |
@@ -114,6 +116,9 @@ Settings come from environment variables or from Rails credentials under
 | `KANTAN_SITE_TITLE` | Site name. Defaults to "Kantan Press". * |
 | `KANTAN_SITE_DESCRIPTION` | Tagline. * |
 | `KANTAN_GOOGLE_ANALYTICS_ID` | GA4 measurement ID, such as `G-XXXXXXXXXX`. * |
+| `KANTAN_PUBLISH_NEW_COMMENTS` | `1` shows a reader's comment at once. Anything else holds it for approval, which is the default. * |
+| `KANTAN_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key for the comment form. Public: it goes into the page. |
+| `KANTAN_TURNSTILE_SECRET_KEY` | Turnstile secret key. Posts show no comment form until both Turnstile keys are set. |
 | `KANTAN_MEDIA_BASE_URL` | Public address of your media, such as `https://cdn.example.com` |
 | `KANTAN_LEGACY_SITE_URL` | Address of the old site, including `https://`. The importer reads it from the export file if unset. |
 | `KANTAN_STORAGE_BACKEND` | `disk` or `s3`. Uses `s3` if all the S3 settings are present. |
@@ -184,10 +189,11 @@ your machine and a server you can reach over SSH.
        KANTAN_LEGACY_SITE_URL: https://old-blog.example.com
        KANTAN_S3_ENDPOINT: https://<account-id>.r2.cloudflarestorage.com
        KANTAN_S3_BUCKET: my-blog
+       KANTAN_TURNSTILE_SITE_KEY: 0x4AAAAAAA...   # for the comment form
    ```
 
 3. Copy `.kamal/secrets` to `.kamal/secrets.production`, which Git also ignores.
-   By default it reads the S3 keys from your shell.
+   By default it reads the S3 keys and the Turnstile secret key from your shell.
 
 4. Commit your changes, then deploy. Kamal builds from the last commit.
 
@@ -249,7 +255,9 @@ were.
 
 ## Limitations
 
-- Visitors can't leave comments. Imported comments are read-only.
+- Comments have a name and a text only: no email and no website. No email tells
+  you when one is waiting: the **Comments** link in the admin shows how many are
+  held. Pages take no new comments.
 - Every user is an admin, and there is no screen for adding users.
 - Classic editor posts are shown exactly as WordPress stored them. WordPress adds
   paragraph tags and expands shortcodes such as `[caption]` when it displays a

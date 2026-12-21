@@ -59,6 +59,28 @@
             <% end %>
           </div>
 
+          <div class="field">
+            <%# The hidden "0" is what an unticked box sends. Without it the key
+                would be missing and the old value would stay. %>
+            <%= hidden_field_tag "settings[publish_new_comments]", "0", id: nil %>
+            <label style="font-weight:normal">
+              <%= check_box_tag "settings[publish_new_comments]", "1", @settings["publish_new_comments"] == "1",
+                    id: "settings_publish_new_comments" %>
+              Publish new comments at once
+            </label>
+            <p class="hint">
+              Off: a new comment waits on the
+              <%= link_to "Comments", admin_comments_path %> page until you approve it.
+            </p>
+            <% unless KantanPress::Config.comments_open? %>
+              <p class="hint">
+                Posts show no comment form until
+                <span class="mono">KANTAN_TURNSTILE_SITE_KEY</span> and
+                <span class="mono">KANTAN_TURNSTILE_SECRET_KEY</span> are both set.
+              </p>
+            <% end %>
+          </div>
+
           <%= form.submit "Save settings", class: "btn" %>
         <% end %>
       </div>

@@ -44,27 +44,52 @@
   <% end %>
 </article>
 
-<% comments = @post.approved_comments %>
-<% if comments.any? %>
-  <section class="comments">
-    <h2><%= pluralize(comments.size, "comment") %></h2>
-    <% comments.each do |comment| %>
-      <div class="comment <%= "reply" if comment.parent_id %>">
-        <div class="comment-meta">
-          <strong>
-            <% if comment.author_url.present? %>
-              <%= link_to comment.author_name.presence || "Anonymous", comment.author_url,
-                    rel: "nofollow noopener", target: "_blank" %>
-            <% else %>
-              <%= comment.author_name.presence || "Anonymous" %>
+<%# The same markup as the Independent theme's post.liquid. Thread order: each
+    reply straight after the comment it answers. @comment_form_html is nil on
+    a page and while comments are closed, and the Reply links go with it.
+
+    The form goes inside the header: it is a "Leave a comment" button and the
+    thanks banner until the dialog opens, and application.css gives its
+    wrapper display: contents, so the button sits beside the count. %>
+<% thread = Comments::ThreadOrder.call(@post.approved_comments) %>
+<% if thread.any? || @comment_form_html %>
+  <section class="comments" id="comments">
+    <header class="comments__header">
+      <h2 class="comments__title"><%= thread.any? ? pluralize(thread.size, "comment") : "Comments" %></h2>
+      <%= @comment_form_html&.html_safe %>
+    </header>
+
+    <% if thread.none? %>
+      <p class="comments__empty">No comments yet.</p>
+    <% end %>
+
+    <% thread.each do |entry| %>
+      <% comment = entry.comment %>
+      <% name = comment.author_name.presence || "Anonymous" %>
+      <%# An imported URL: SafeUrl lets only http and https through. %>
+      <% author_url = KantanPress::SafeUrl.call(comment.author_url) %>
+      <% avatar = Comments::Avatar.call(comment.author_name) %>
+      <article class="comment<%= " is-reply" if entry.reply %>" id="comment-<%= comment.id %>">
+        <span class="comment__avatar" style="--hue: <%= avatar.hue %>" aria-hidden="true"><%= avatar.initials %></span>
+        <div class="comment__main">
+          <div class="comment__meta">
+            <span class="comment__author"><%=
+              author_url ? link_to(name, author_url, rel: "nofollow noopener", target: "_blank") : name
+            %></span>
+            <% if comment.published_at %>
+              <%= tag.time l(comment.published_at.to_date, format: :long),
+                    datetime: comment.published_at.to_date.iso8601, class: "comment__date" %>
             <% end %>
-          </strong>
-          <% if comment.published_at %>
-            &middot; <%= l(comment.published_at.to_date, format: :long) %>
+          </div>
+          <div class="comment__body"><%= simple_format(comment.content) %></div>
+          <%# The form's script opens the dialog on a click, so Turbo's prefetch
+              on hover would fetch this page for nothing. %>
+          <% if @comment_form_html %>
+            <%= link_to "Reply", post_path(@post.slug, replytocom: comment.id, anchor: "comment-#{comment.id}"),
+                  class: "comment__reply", rel: "nofollow", data: { turbo_prefetch: false } %>
           <% end %>
         </div>
-        <div><%= simple_format(comment.content) %></div>
-      </div>
+      </article>
     <% end %>
   </section>
 <% end %>

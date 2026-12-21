@@ -1,0 +1,210 @@
+<%# The comment form under a post, in a dialog. The app renders it and a theme
+    prints it as post.comment_form_html, so the CSRF token, the field names,
+    the Turnstile widget and the dialog's script are right under any theme.
+    The scripts are here, not in <head>, for the same reason: a theme that
+    prints the form cannot leave them out, and a page with no form loads
+    nothing from Cloudflare.
+
+    What a theme sees: a "Leave a comment" button, the thanks banner after a
+    submit, and nothing else until the dialog opens. The bundled stylesheets
+    give .comment-respond display: contents, so a theme that prints this in
+    its comments header puts the button beside the count. That is also why
+    the redirects aim at #comment-notice and #comment-<id>, never at #respond:
+    an element with no box has nowhere to scroll to.
+
+    data-turbo="false": the ERB layout loads Turbo, and a plain submit keeps
+    the 422 page simple.
+
+    Locals: post, comment (what the reader typed, or a new Comment), parent
+    (the comment being answered, or nil), reply_names (the shown comments'
+    ids and names, for the dialog's Reply title). %>
+<% title = parent ? "Reply to #{parent.author_name.presence || "Anonymous"}" : "Leave a comment" %>
+<div class="comment-respond" id="respond">
+  <%# hidden until the script below runs: without JavaScript there is no
+      Turnstile token, so the button could only lead to a refusal. %>
+  <button type="button" class="comment-respond__open" hidden>Leave a comment</button>
+  <noscript>
+    <p class="comment-respond__noscript">Turn on JavaScript to leave a comment. The spam check needs it.</p>
+  </noscript>
+
+  <% if flash[:comment_notice].present? %>
+    <p class="comment-respond__notice" id="comment-notice" role="status"><%= flash[:comment_notice] %></p>
+  <% end %>
+
+  <%# Opens by itself after a refused submit, to show why, and on a
+      ?replytocom= link, which is how a reply link from the WordPress site
+      arrives. aria-describedby: role="alert" on markup that is there when the
+      page loads is not announced, so the errors are read with the title. %>
+  <%= tag.dialog class: "comment-dialog", id: "comment-dialog",
+        aria: { labelledby: "comment-dialog-title", describedby: ("comment-dialog-errors" if comment.errors.any?) },
+        data: { open_on_load: (true if comment.errors.any? || parent) } do %>
+    <div class="comment-dialog__inner">
+      <div class="comment-dialog__header">
+        <h2 class="comment-dialog__title" id="comment-dialog-title"><%= title %></h2>
+        <button type="button" class="comment-dialog__close" aria-label="Close" data-comment-close>&times;</button>
+      </div>
+
+      <% if comment.errors.any? %>
+        <ul class="comment-dialog__errors" id="comment-dialog-errors" role="alert">
+          <% comment.errors.full_messages.each do |message| %>
+            <li><%= message %></li>
+          <% end %>
+        </ul>
+      <% end %>
+
+      <%= form_with model: comment, url: post_comments_path(post.slug), method: :post,
+            class: "comment-form", data: { turbo: false } do |form| %>
+        <%# Always present: the script fills it when a Reply link opens the
+            dialog, and empties it for the button. Empty means a new comment. %>
+        <%= form.hidden_field :parent_id, value: parent&.id %>
+
+        <div class="comment-form__field">
+          <%= form.label :author_name, "Name" %>
+          <%= form.text_field :author_name, required: true, autocomplete: "name",
+                maxlength: Comment::MAX_AUTHOR_NAME_LENGTH %>
+        </div>
+
+        <div class="comment-form__field">
+          <%= form.label :content, "Comment" %>
+          <%= form.text_area :content, required: true, rows: 6, maxlength: Comment::MAX_CONTENT_LENGTH %>
+        </div>
+
+        <%# Turnstile fills in a hidden cf-turnstile-response field when the
+            check passes. CommentsController sends it to Cloudflare. The script
+            renders it when the dialog first opens: a box in a closed dialog
+            has no size, and a token lives 300 seconds from when it is made. %>
+        <%= tag.div class: "cf-turnstile comment-form__check",
+              data: { sitekey: KantanPress::Config.turnstile_site_key } %>
+
+        <div class="comment-form__actions">
+          <button type="button" class="comment-form__cancel" data-comment-close>Cancel</button>
+          <%= form.submit "Post comment", class: "comment-form__submit" %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%# json_escape: a name is something a reader typed, and inside a <script>
+      element a name with </script> in it would end the element early. %>
+  <script type="application/json" id="comment-names"><%= ERB::Util.json_escape(reply_names.to_json).html_safe %></script>
+
+  <%# The dialog. It runs again after each Turbo visit in the ERB views, so it
+      sets up each new #respond once, and adds its one document-wide click
+      listener once. The guards are properties, not data- attributes: Turbo
+      caches a copy of the page's HTML and runs this again when the reader
+      goes back, and that copy has no listeners on it.
+
+      Turnstile uses explicit rendering. Turbo runs body scripts again on each
+      visit, but Turnstile's automatic render only scans the page the first
+      time api.js loads. kantanRenderTurnstile is its onload callback, for a
+      dialog opened before api.js arrived. %>
+  <script>
+    (function () {
+      var respond = document.getElementById("respond");
+      if (!respond || respond.kantanReady) return;
+      respond.kantanReady = true;
+
+      var dialog = respond.querySelector(".comment-dialog");
+      var title = dialog.querySelector(".comment-dialog__title");
+      var parentField = dialog.querySelector("[name='comment[parent_id]']");
+      var box = dialog.querySelector(".cf-turnstile");
+      var openButton = respond.querySelector(".comment-respond__open");
+      var names = JSON.parse(respond.querySelector("#comment-names").textContent);
+
+      function renderTurnstile() {
+        if (box.kantanRendered || !dialog.open || !window.turnstile) return;
+        box.kantanRendered = true;
+        box.replaceChildren(); // a widget copied by Turbo's cache is dead
+        // The normal widget is 300px wide; on a very narrow phone the box is
+        // not, so take the compact one there.
+        turnstile.render(box, { sitekey: box.dataset.sitekey, size: box.clientWidth < 300 ? "compact" : "normal" });
+      }
+
+      // parentId is a shown comment's id for a reply, or "" for a new comment.
+      // textContent: a name is something a reader typed.
+      function open(parentId) {
+        if (!Object.prototype.hasOwnProperty.call(names, parentId)) parentId = "";
+        parentField.value = parentId;
+        title.textContent = parentId ? "Reply to " + names[parentId] : "Leave a comment";
+        if (!dialog.open) dialog.showModal();
+        renderTurnstile();
+
+        // The first field still to fill in, else the comment.
+        var fields = Array.prototype.slice.call(dialog.querySelectorAll(".comment-form [required]"));
+        var empty = fields.filter(function (field) { return !field.value.trim(); })[0];
+        (empty || fields[fields.length - 1]).focus();
+      }
+
+      respond.kantanOpenComment = open;
+      respond.kantanRenderTurnstile = renderTurnstile;
+
+      openButton.hidden = false;
+      openButton.addEventListener("click", function () { open(""); });
+
+      dialog.querySelectorAll("[data-comment-close]").forEach(function (button) {
+        button.addEventListener("click", function () { dialog.close(); });
+      });
+
+      // A click on the dimmed background lands on the dialog itself, because
+      // the visible panel is the inner div. Both ends of the click must be on
+      // the background: a text selection dragged out of the textarea ends
+      // with a click on the dialog too.
+      var pressedOutside = false;
+      dialog.addEventListener("pointerdown", function (event) { pressedOutside = event.target === dialog; });
+      dialog.addEventListener("click", function (event) {
+        if (pressedOutside && event.target === dialog) dialog.close();
+        pressedOutside = false;
+      });
+
+      // Closing keeps what the reader typed: close() leaves the form alone.
+
+      // The attribute goes once it has done its work, or Turbo's copy of the
+      // page would open the dialog again when the reader comes back.
+      if (dialog.hasAttribute("data-open-on-load")) {
+        dialog.removeAttribute("data-open-on-load");
+        var openNow = function () {
+          // With no #fragment, bring the comments into view first, so closing
+          // the dialog leaves the reader there. .comment-respond may have no
+          // box of its own (display: contents), so use its parent's.
+          if (!location.hash) {
+            (respond.getClientRects().length ? respond : respond.parentElement).scrollIntoView({ block: "start" });
+          }
+          open(parentField.value);
+        };
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", openNow, { once: true });
+        } else {
+          openNow();
+        }
+      }
+
+      if (window.kantanCommentClicks) return;
+      window.kantanCommentClicks = true;
+
+      // Any link with replytocom= in it opens the dialog to answer that
+      // comment, so a theme's own Reply link needs no change. A link to a
+      // comment not in the names list (another post, a held comment) goes
+      // where it points.
+      document.addEventListener("click", function (event) {
+        if (event.defaultPrevented || event.button !== 0 || !(event.target instanceof Element) ||
+            event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        var link = event.target.closest("a[href*='replytocom=']");
+        var current = document.getElementById("respond");
+        if (!link || !current || !current.kantanOpenComment) return;
+
+        var id = new URL(link.href, location.href).searchParams.get("replytocom");
+        var known = JSON.parse(current.querySelector("#comment-names").textContent);
+        if (!id || !Object.prototype.hasOwnProperty.call(known, id)) return;
+
+        event.preventDefault();
+        current.kantanOpenComment(id);
+      });
+
+      window.kantanRenderTurnstile = function () {
+        var current = document.getElementById("respond");
+        if (current && current.kantanRenderTurnstile) current.kantanRenderTurnstile();
+      };
+    })();
+  </script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=kantanRenderTurnstile" async defer></script>
+</div>

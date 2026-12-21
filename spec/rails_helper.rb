@@ -58,6 +58,11 @@ RSpec.configure do |config|
     allow(KantanPress::Config).to receive(:media_base_url).and_return("/media")
     allow(KantanPress::Config).to receive(:legacy_site_url).and_return(nil)
 
+    # Comments are closed unless a spec opens them, so no example renders a
+    # Turnstile widget or reaches Cloudflare by accident.
+    allow(KantanPress::Config).to receive(:turnstile_site_key).and_return(nil)
+    allow(KantanPress::Config).to receive(:turnstile_secret_key).and_return(nil)
+
     # The test adapter's queue is global, so without this jobs enqueued by one
     # example are still counted by the next.
     ActiveJob::Base.queue_adapter = :test

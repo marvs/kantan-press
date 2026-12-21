@@ -45,15 +45,16 @@ RSpec.describe Wordpress::Importer do
     XML
   end
 
-  def comment_item(id:, content:)
+  # approved is WordPress's own value: "1", "0", "spam" or "trash".
+  def comment_item(id:, content:, approved: "1", parent: 0, author: "Reader")
     <<~XML
       <wp:comment>
         <wp:comment_id>#{id}</wp:comment_id>
-        <wp:comment_author><![CDATA[Reader]]></wp:comment_author>
+        <wp:comment_author><![CDATA[#{author}]]></wp:comment_author>
         <wp:comment_date_gmt><![CDATA[2026-05-28 00:00:00]]></wp:comment_date_gmt>
         <wp:comment_content><![CDATA[#{content}]]></wp:comment_content>
-        <wp:comment_approved><![CDATA[1]]></wp:comment_approved>
-        <wp:comment_parent>0</wp:comment_parent>
+        <wp:comment_approved><![CDATA[#{approved}]]></wp:comment_approved>
+        <wp:comment_parent>#{parent}</wp:comment_parent>
       </wp:comment>
     XML
   end
@@ -272,9 +273,112 @@ RSpec.describe Wordpress::Importer do
       expect(reply.parent).to eq(Comment.find_by(wp_comment_id: 11))
     end
 
+    # WordPress stores a commenter's name HTML-escaped. Every page escapes the
+    # name again, so a reader would see "Tom &amp; Jerry".
+    it "decodes the HTML entities WordPress stored in an author's name" do
+      import_export(post_item(id: 9, slug: "named", comments: comment_item(id: 70, content: "Hi", author: "Tom &amp; Jerry&#039;s")))
+
+      expect(Comment.find_by(wp_comment_id: 70).author_name).to eq("Tom & Jerry's")
+    end
+
     it "carries the approval flag across so spam stays hidden" do
       expect(Comment.find_by(wp_comment_id: 13)).not_to be_approved
       expect(Comment.find_by(wp_comment_id: 11)).to be_approved
+    end
+  end
+
+  describe "comments in the WordPress Trash" do
+    def import_comments(*comments) = import_export(post_item(id: 1, slug: "commented", comments: comments.join))
+
+    it "imports a trashed comment into the Trash, held" do
+      import_comments(comment_item(id: 60, content: "Binned", approved: "trash"),
+                      comment_item(id: 61, content: "Kept"))
+
+      expect(Comment.find_by(wp_comment_id: 60)).to have_attributes(trashed_at: be_present, approved: false)
+      expect(Comment.find_by(wp_comment_id: 61).trashed_at).to be_nil
+    end
+
+    # WordPress leaves the replies of a trashed comment approved but stops
+    # showing them. Here a thread goes into the Trash whole, so Delete forever
+    # never takes a reply the admin could still see.
+    it "takes the replies of a trashed comment into the Trash with it" do
+      import_comments(comment_item(id: 60, content: "Binned", approved: "trash"),
+                      comment_item(id: 62, content: "Reply", parent: 60))
+
+      reply = Comment.find_by(wp_comment_id: 62)
+      expect(reply.trashed_at).to be_present
+      expect(reply.parent).to eq(Comment.find_by(wp_comment_id: 60))
+    end
+
+    # The admin trashed a thread here, and a newer export has a new reply to it.
+    # Outside the Trash, Delete forever on the thread would take it unasked.
+    # It takes the thread's time, so Restore brings it back with the thread.
+    it "puts a new reply to a comment trashed here into the Trash with it" do
+      import_comments(comment_item(id: 60, content: "Thread"))
+      thread = Comment.find_by(wp_comment_id: 60)
+      Comments::Trash.call(thread)
+
+      travel 1.day do
+        import_comments(comment_item(id: 60, content: "Thread"), comment_item(id: 63, content: "New reply", parent: 60),
+                        comment_item(id: 64, content: "Its reply", parent: 63))
+      end
+
+      expect(Comment.where(wp_comment_id: [ 63, 64 ]).pluck(:trashed_at)).to all(eq(thread.reload.trashed_at))
+      expect(Comments::Restore.call(thread)).to eq(3)
+    end
+
+    # A reply below a reply the admin trashed on its own takes that reply's
+    # time, not the thread's, so it never comes back while its parent stays.
+    it "puts a new reply into the Trash at the time of the comment it answers" do
+      import_comments(comment_item(id: 60, content: "Thread"), comment_item(id: 61, content: "Spam", parent: 60))
+      thread = Comment.find_by(wp_comment_id: 60)
+      spam = Comment.find_by(wp_comment_id: 61)
+      travel(-1.day) { Comments::Trash.call(spam) }
+      Comments::Trash.call(thread)
+
+      import_comments(comment_item(id: 60, content: "Thread"), comment_item(id: 61, content: "Spam", parent: 60),
+                      comment_item(id: 65, content: "Spam reply", parent: 61))
+
+      expect(Comment.find_by(wp_comment_id: 65).trashed_at).to eq(spam.reload.trashed_at)
+    end
+
+    it "puts a new reply to a comment WordPress trashed at that comment's time on a later import" do
+      import_comments(comment_item(id: 60, content: "Binned", approved: "trash"))
+
+      travel 1.day do
+        import_comments(comment_item(id: 60, content: "Binned", approved: "trash"),
+                        comment_item(id: 66, content: "Late reply", parent: 60))
+      end
+
+      expect(Comments::Restore.call(Comment.find_by(wp_comment_id: 60))).to eq(2)
+    end
+
+    # One import is one action, whatever order the export lists the comments
+    # in. Restore on the thread then brings back all that it trashed.
+    it "puts every comment one import trashes into the Trash at one time" do
+      import_comments(comment_item(id: 62, content: "Reply", approved: "trash", parent: 60),
+                      comment_item(id: 60, content: "Binned", approved: "trash"))
+
+      expect(Comments::Restore.call(Comment.find_by(wp_comment_id: 60))).to eq(2)
+    end
+
+    # The admin may have trashed it here. The export is older than that choice.
+    it "never takes a comment out of the Trash on a later import" do
+      import_comments(comment_item(id: 60, content: "Binned", approved: "trash"))
+      import_comments(comment_item(id: 60, content: "Binned", approved: "1"))
+
+      expect(Comment.find_by(wp_comment_id: 60).trashed_at).to be_present
+    end
+
+    it "keeps the time a comment went into the Trash on a later import" do
+      import_comments(comment_item(id: 60, content: "Binned", approved: "trash"))
+      trashed_at = Comment.find_by(wp_comment_id: 60).trashed_at
+
+      travel 1.day do
+        import_comments(comment_item(id: 60, content: "Binned", approved: "trash"))
+      end
+
+      expect(Comment.find_by(wp_comment_id: 60).trashed_at).to eq(trashed_at)
     end
   end
 

@@ -30,7 +30,14 @@ Rails.application.routes.draw do
     end
 
     resources :imports, only: [ :index, :new, :create, :show ]
-    resources :comments, only: [ :index, :update, :destroy ]
+    # Trash and Restore act on a whole thread. Destroy is Delete forever, and
+    # refuses a comment that is not in the Trash.
+    resources :comments, only: [ :index, :update, :destroy ] do
+      member do
+        patch :trash
+        patch :restore
+      end
+    end
 
     resource :settings, only: [ :show, :update ]
 
@@ -94,6 +101,12 @@ Rails.application.routes.draw do
   # An uploaded favicon, which lives under storage/ rather than public/ and so
   # needs a controller to reach it. Above the catch-all, at the same cost.
   get "favicon", to: "favicons#show", as: :favicon
+
+  # A reader's comment on a post. A form endpoint, not a page, so it sits
+  # outside the trailing-slash block below and its helper builds no slash. POST
+  # only and two segments deep, so it costs no post slug.
+  post ":slug/comments", to: "comments#create", as: :post_comments,
+       constraints: { slug: %r{[^/.]+} }
 
   # Posts and archives keep WordPress's trailing slash, so a page that moved
   # here changed its domain and nothing else. This block is the one place that

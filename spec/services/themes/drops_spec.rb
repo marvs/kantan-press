@@ -112,6 +112,41 @@ RSpec.describe "theme drops" do
       end
     end
 
+    describe "comments" do
+      it "has no comment form unless the app rendered one" do
+        expect(render("[{{ post.comment_form_html }}]", "post" => described_class.new(post))).to eq("[]")
+      end
+
+      # The app renders the form, so the CSRF token, the field names and the
+      # Turnstile widget are right under any theme. The drop only hands it on.
+      it "hands on the form the app rendered, raw" do
+        drop = described_class.new(post, comment_form_html: %(<form id="respond"></form>))
+
+        expect(render("{{ post.comment_form_html }}", "post" => drop)).to eq(%(<form id="respond"></form>))
+      end
+
+      it "lists the shown comments in thread order, replies flagged" do
+        first = create(:comment, post: post, author_name: "First", published_at: 3.hours.ago)
+        create(:comment, post: post, author_name: "Second", published_at: 2.hours.ago)
+        create(:comment, post: post, author_name: "Reply", published_at: 1.hour.ago, parent: first)
+        create(:comment, post: post, author_name: "Held", approved: false)
+
+        output = render("{% for c in post.comments %}{{ c.author_name }}:{{ c.reply }} {% endfor %}",
+                        "post" => described_class.new(post))
+
+        expect(output).to eq("First:false Reply:true Second:false ")
+      end
+
+      it "gives each comment a reply_url only while there is a form to reply with" do
+        comment = create(:comment, post: post)
+        template = "{% for c in post.comments %}[{{ c.reply_url }}]{% endfor %}"
+
+        expect(render(template, "post" => described_class.new(post))).to eq("[]")
+        expect(render(template, "post" => described_class.new(post, comment_form_html: "<form></form>")))
+          .to eq("[/kantan-dev/?replytocom=#{comment.id}#comment-#{comment.id}]")
+      end
+    end
+
     it "does not expose the underlying record or anything undeclared" do
       drop = described_class.new(post)
 
@@ -142,6 +177,19 @@ RSpec.describe "theme drops" do
 
       expect(render("{{ comment.author_url }}", "comment" => described_class.new(comment)))
         .to eq("https://example.com/me")
+    end
+
+    it "gives the avatar's initials, escaped, and its hue as a whole number" do
+      comment = create(:comment, author_name: "<b>Ana</b> Lee")
+      drop = described_class.new(comment)
+
+      expect(render("{{ comment.initials }}|{{ comment.avatar_hue }}", "comment" => drop))
+        .to eq("BL|#{Comments::Avatar.call("<b>Ana</b> Lee").hue}")
+    end
+
+    it "gives an anonymous comment the initial A" do
+      expect(render("{{ comment.initials }}", "comment" => described_class.new(create(:comment, author_name: ""))))
+        .to eq("A")
     end
 
     it "drops an author URL that does not parse" do

@@ -29,3 +29,11 @@
 
 en:
   hello: "Hello world"
+
+  # The words the comment form uses, so an error reads "Name can't be blank"
+  # rather than "Author name can't be blank".
+  activerecord:
+    attributes:
+      comment:
+        author_name: "Name"
+        content: "Comment"

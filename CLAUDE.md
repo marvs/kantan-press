@@ -61,10 +61,10 @@ other commands.
 
 - Rails' **`truncate` view helper escapes its result and marks it `html_safe`**.
   For text that will be escaped again on output, use `String#truncate`.
-- **`strip_tags` leaves HTML entities encoded.** Use
-  `KantanPress::PlainText.call(html)` for anything that needs readable plain
-  text — excerpts, meta descriptions, word counts. It strips block comments,
-  strips tags, decodes entities and squishes.
+- **`strip_tags` leaves HTML entities encoded.** `KantanPress::PlainText.call`
+  strips block comments and tags, decodes entities and squishes: use it for
+  excerpts, meta descriptions, word counts. `KantanPress::DecodeEntities.call`
+  decodes and keeps tags as text: a name WordPress stored HTML-escaped.
 - Post bodies are the author's own content and are emitted raw. Anything the
   public wrote (comment bodies) is sanitized.
 - **Public output names a user by `User#byline`, never by `email_address`.** The
@@ -146,7 +146,8 @@ See `docs/THEMES.md` for the theme-author contract and
   explicitly. `Profiles::ChangePassword` is the worked example.
 - **`rate_limit` keys on `request.remote_ip` by default.** For a signed-in action
   pass `by: -> { Current.user.id }`: behind Cloudflare the IP is a shared edge,
-  and a stolen cookie gets a fresh count from each new address.
+  and a stolen cookie gets a fresh count from each new address. An anonymous
+  form has no safe key, so `CommentsController` relies on Turnstile instead.
 - **Per-process caches are read by several Puma threads.** Use
   `Concurrent::Map`, not `Hash`.
 - **Cache filesystem scans on a directory's mtime**, and only in production, so

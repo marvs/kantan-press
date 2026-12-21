@@ -145,14 +145,107 @@ Given to `post.liquid` and `page.liquid`, and looped over as `posts` in
 | `post.author_name` | The author's display name from Admin → Profile, else the part of their email before the `@`. Never the whole address. May be blank on imported posts |
 | `post.categories`, `post.tags` | Each has `name`, `slug`, `url` |
 | `post.featured_image` | Nil unless the image is stored; else `url`, `alt`, `title`, `caption`, `width`, `height` |
-| `post.comments`, `post.comment_count` | Approved comments only |
+| `post.comments`, `post.comment_count` | Approved comments only, never a held comment or one in the Trash. In thread order: each reply comes straight after the comment it answers |
+| `post.comment_form_html` | **Raw.** The comment form, rendered by the app. Nil on a page, in a list, and while comments are closed. See [Comments](#comments) |
 | `post.page` | True for a page |
 
 ### `comment`
 
-`author_name` (escaped), `author_url` (escaped, and empty unless http/https),
-`content_html` (**sanitized** — the one field the public wrote),
-`published_at`, `reply`.
+| Field | |
+|---|---|
+| `comment.id` | For an anchor: the app sends a reader to `#comment-<id>` after their comment is posted |
+| `comment.author_name` | Escaped. "Anonymous" when an imported comment has none |
+| `comment.author_url` | Escaped, and empty unless http/https |
+| `comment.content_html` | **Sanitized** — the one field the public wrote |
+| `comment.published_at` | |
+| `comment.initials` | Escaped. For an avatar: the first letters of the first and last words of the name, upper case. "A" for a comment with no name |
+| `comment.avatar_hue` | An integer from 0 to 359, taken from the name. The same name always gets the same hue. Put it in a style attribute: `style="--hue: {{ comment.avatar_hue }}"` |
+| `comment.reply` | True when the comment shows under the one it answers. Indent it. A reply whose parent is hidden shows at the top level, with `reply` false |
+| `comment.reply_url` | Where a Reply link goes: the post, `?replytocom=<id>`, and `#comment-<id>`. Nil while comments are closed |
+
+### Comments
+
+Readers write a comment with a name and the text. Cloudflare Turnstile checks
+each one, and the owner chooses in **Admin → Settings** whether it shows at once
+or waits for approval.
+
+**The app renders the form; the theme only prints it.** `post.comment_form_html`
+carries a "Leave a comment" button, a dialog with the CSRF token, the fields and
+the Turnstile widget, the scripts for both, and the "thanks" banner after a
+submit. Until the reader opens the dialog, only the button and the banner show.
+Put it in the comments header, beside the count:
+
+```liquid
+{% if post.comment_count > 0 or post.comment_form_html %}
+  <section class="comments" id="comments">
+    <header class="comments__header">
+      <h2>
+        {%- if post.comment_count > 0 -%}
+          {{ post.comment_count }} comment{% unless post.comment_count == 1 %}s{% endunless %}
+        {%- else -%}
+          Comments
+        {%- endif -%}
+      </h2>
+      {{ post.comment_form_html }}
+    </header>
+
+    {% for comment in post.comments %}
+      <article class="comment{% if comment.reply %} is-reply{% endif %}" id="comment-{{ comment.id }}">
+        <span class="comment__avatar" style="--hue: {{ comment.avatar_hue }}" aria-hidden="true">{{ comment.initials }}</span>
+        <strong>{{ comment.author_name }}</strong>
+        {{ comment.content_html }}
+        {% if comment.reply_url %}
+          <a href="{{ comment.reply_url }}" rel="nofollow">Reply</a>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </section>
+{% endif %}
+```
+
+Give the form's wrapper `display: contents` in your stylesheet:
+
+```css
+.comment-respond { display: contents; }
+.comments__header { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.comment-respond__notice { flex-basis: 100%; }
+```
+
+The wrapper then has no box of its own. The button becomes an item of your header
+row, beside the count, and the banner wraps to a row of its own. Without that
+rule, the button and the banner stack where you printed the field. For the same
+reason the app never sends a reader to `#respond`: it sends them to
+`#comment-notice` (the banner) or `#comment-<id>` (their comment).
+
+A theme that does not print `post.comment_form_html` has no comment form.
+Readers cannot comment on that site, and nothing else breaks.
+
+The form's markup uses these classes, for your stylesheet:
+
+| Class | What it is |
+|---|---|
+| `comment-respond` | The wrapper, `id="respond"` |
+| `comment-respond__open` | The "Leave a comment" button. It starts with `hidden`, and the script shows it. If you give it a `display`, also add `.comment-respond__open[hidden] { display: none; }`: any `display` value beats the browser's own rule for `hidden` |
+| `comment-respond__noscript` | The note in `<noscript>`: a reader with JavaScript off cannot pass the Turnstile check |
+| `comment-respond__notice` | The "thanks" banner, `id="comment-notice"` |
+| `comment-dialog` | The `<dialog>`. Style the panel on `comment-dialog__inner`, not here: a click on the dialog element itself is a click on the dimmed background, and closes it |
+| `comment-dialog__inner`, `comment-dialog__header`, `comment-dialog__title`, `comment-dialog__close` (×), `comment-dialog__errors` | The panel and its parts |
+| `comment-form`, `comment-form__field`, `comment-form__check` (the Turnstile box), `comment-form__actions`, `comment-form__cancel`, `comment-form__submit` | The form |
+
+The Independent theme's `theme.css` has a worked set, with the thread line and
+the avatars.
+
+The dialog closes on Esc, ×, Cancel and a click on the background, and keeps
+what the reader typed. It opens by itself after a refused submit, to show the
+errors.
+
+`reply_url` is the post with that comment chosen (`?replytocom=<id>`,
+WordPress's own parameter). The app's script catches a click on any link with
+`replytocom=` in its `href` and opens the dialog as "Reply to <name>", so your
+Reply link needs no script of its own. Opened without the script, as an old link
+from the WordPress site, the URL shows the post at that comment with the dialog
+open. Keep `rel="nofollow"` on the link, so search engines do not crawl one copy
+of the post per comment.
 
 ### `pagination` (index) and `archive` (archives)
 

@@ -82,26 +82,58 @@
       </footer>
     {% endif %}
 
-    {% if post.comment_count > 0 %}
-      <section class="comments">
-        <h2 class="comments__title">
-          {{ post.comment_count }} comment{% unless post.comment_count == 1 %}s{% endunless %}
-        </h2>
+    {%- comment -%}
+      The section shows when there are comments or a form to write one. The
+      app renders the form; comment_form_html is nil on a page and while
+      comments are closed, and so is each comment's reply_url.
+
+      The form is printed inside the header: it is a "Leave a comment" button
+      and the thanks banner until the dialog opens, and theme.css gives its
+      wrapper display: contents, so the button sits beside the count and the
+      banner wraps to a row of its own.
+
+      The avatar's letters and hue come from the name. The hue is an integer,
+      so it can go straight into the style attribute.
+    {%- endcomment -%}
+    {% if post.comment_count > 0 or post.comment_form_html %}
+      <section class="comments" id="comments">
+        <header class="comments__header">
+          <h2 class="comments__title">
+            {%- if post.comment_count > 0 -%}
+              {{ post.comment_count }} comment{% unless post.comment_count == 1 %}s{% endunless %}
+            {%- else -%}
+              Comments
+            {%- endif -%}
+          </h2>
+          {{ post.comment_form_html }}
+        </header>
+
+        {% if post.comment_count == 0 %}
+          <p class="comments__empty">No comments yet.</p>
+        {% endif %}
 
         {% for comment in post.comments %}
-          <div class="comment{% if comment.reply %} is-reply{% endif %}">
-            <div class="comment__meta">
-              <strong>
-                {%- if comment.author_url != blank -%}
-                  <a href="{{ comment.author_url }}" rel="nofollow noopener">{{ comment.author_name }}</a>
-                {%- else -%}
-                  {{ comment.author_name }}
-                {%- endif -%}
-              </strong>
-              {% if comment.published_at %}· {{ comment.published_at | date: "%B %-d, %Y" }}{% endif %}
+          <article class="comment{% if comment.reply %} is-reply{% endif %}" id="comment-{{ comment.id }}">
+            <span class="comment__avatar" style="--hue: {{ comment.avatar_hue }}" aria-hidden="true">{{ comment.initials }}</span>
+            <div class="comment__main">
+              <div class="comment__meta">
+                <span class="comment__author">
+                  {%- if comment.author_url != blank -%}
+                    <a href="{{ comment.author_url }}" rel="nofollow noopener">{{ comment.author_name }}</a>
+                  {%- else -%}
+                    {{ comment.author_name }}
+                  {%- endif -%}
+                </span>
+                {% if comment.published_at %}
+                  <time class="comment__date" datetime="{{ comment.published_at | date: "%Y-%m-%d" }}">{{ comment.published_at | date: "%B %-d, %Y" }}</time>
+                {% endif %}
+              </div>
+              <div class="comment__body">{{ comment.content_html }}</div>
+              {% if comment.reply_url %}
+                <a class="comment__reply" href="{{ comment.reply_url }}" rel="nofollow">Reply</a>
+              {% endif %}
             </div>
-            <div class="comment__body">{{ comment.content_html }}</div>
-          </div>
+          </article>
         {% endfor %}
       </section>
     {% endif %}

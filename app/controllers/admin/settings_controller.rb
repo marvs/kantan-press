@@ -2,7 +2,7 @@ module Admin
   class SettingsController < BaseController
     # The allow-list. Anything not named here cannot be written from the form,
     # so a submitted "s3_secret_access_key" is dropped rather than stored.
-    FIELDS = %w[site_title site_description posts_per_page google_analytics_id].freeze
+    FIELDS = %w[site_title site_description posts_per_page google_analytics_id publish_new_comments].freeze
 
     def show
       @settings = SiteSetting.to_h
@@ -33,6 +33,12 @@ module Admin
         # Pasted from the Google Analytics screen, so it often brings a space.
         if settings.key?("google_analytics_id")
           settings["google_analytics_id"] = settings["google_analytics_id"].strip
+        end
+
+        # A checkbox: "1" when ticked, the hidden "0" when not. Stored as "0"
+        # rather than cleared, so turning it off wins over the ENV value.
+        if settings.key?("publish_new_comments")
+          settings["publish_new_comments"] = settings["publish_new_comments"] == "1" ? "1" : "0"
         end
 
         settings

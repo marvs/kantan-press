@@ -4,7 +4,7 @@ RSpec.describe KantanPress::Config do
   # rails_helper stubs these for every example so nothing reaches a real
   # bucket; this file is the one place their real behaviour is under test.
   before do
-    %i[storage_backend media_base_url legacy_site_url].each do |name|
+    %i[storage_backend media_base_url legacy_site_url turnstile_site_key turnstile_secret_key].each do |name|
       allow(described_class).to receive(name).and_call_original
     end
     allow(Rails.application.credentials).to receive(:dig).and_call_original
@@ -150,6 +150,85 @@ RSpec.describe KantanPress::Config do
         ENV["KANTAN_GOOGLE_ANALYTICS_ID"] = value
 
         expect(described_class.google_analytics_id).to be_nil, "#{value.inspect} was accepted"
+      end
+    end
+  end
+
+  describe ".turnstile_site_key and .turnstile_secret_key" do
+    it "reads both from ENV" do
+      ENV["KANTAN_TURNSTILE_SITE_KEY"] = "site-from-env"
+      ENV["KANTAN_TURNSTILE_SECRET_KEY"] = "secret-from-env"
+
+      expect(described_class.turnstile_site_key).to eq("site-from-env")
+      expect(described_class.turnstile_secret_key).to eq("secret-from-env")
+    end
+
+    it "falls back to credentials" do
+      credentials(turnstile_secret_key: "secret-from-credentials")
+
+      expect(described_class.turnstile_secret_key).to eq("secret-from-credentials")
+    end
+
+    # Operator settings: a saved site setting with the same name must not be
+    # able to supply the secret from the admin.
+    it "ignores a site setting of the same name" do
+      SiteSetting.set(:turnstile_secret_key, "from-the-admin")
+
+      expect(described_class.turnstile_secret_key).to be_nil
+    end
+  end
+
+  describe ".comments_open?" do
+    it "is false with no Turnstile keys, so no post shows an unprotected form" do
+      expect(described_class.comments_open?).to be(false)
+    end
+
+    it "is false with only one of the two keys" do
+      ENV["KANTAN_TURNSTILE_SITE_KEY"] = "site"
+      expect(described_class.comments_open?).to be(false)
+
+      ENV.delete("KANTAN_TURNSTILE_SITE_KEY")
+      ENV["KANTAN_TURNSTILE_SECRET_KEY"] = "secret"
+      expect(described_class.comments_open?).to be(false)
+    end
+
+    it "is true with both keys" do
+      ENV["KANTAN_TURNSTILE_SITE_KEY"] = "site"
+      ENV["KANTAN_TURNSTILE_SECRET_KEY"] = "secret"
+
+      expect(described_class.comments_open?).to be(true)
+    end
+  end
+
+  describe ".publish_new_comments?" do
+    it "is false by default, so a new comment is held for approval" do
+      expect(described_class.publish_new_comments?).to be(false)
+    end
+
+    it "is true when the admin turned it on" do
+      SiteSetting.set(:publish_new_comments, "1")
+
+      expect(described_class.publish_new_comments?).to be(true)
+    end
+
+    it "is false when the admin turned it off, even if ENV turns it on" do
+      ENV["KANTAN_PUBLISH_NEW_COMMENTS"] = "1"
+      SiteSetting.set(:publish_new_comments, "0")
+
+      expect(described_class.publish_new_comments?).to be(false)
+    end
+
+    it "falls back to ENV when nothing is saved" do
+      ENV["KANTAN_PUBLISH_NEW_COMMENTS"] = "1"
+
+      expect(described_class.publish_new_comments?).to be(true)
+    end
+
+    it "treats anything but \"1\" as off" do
+      %w[true yes on 2].each do |value|
+        SiteSetting.set(:publish_new_comments, value)
+
+        expect(described_class.publish_new_comments?).to be(false), "#{value.inspect} was accepted"
       end
     end
   end

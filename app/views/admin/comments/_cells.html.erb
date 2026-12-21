@@ -1,0 +1,16 @@
+<%# The cells every comment row shares, in the lists and in the Trash.
+    reply marks a reply row in the Trash: its arrow is CSS, which a screen
+    reader may not read. %>
+<td>
+  <% if local_assigns[:reply] %><span class="visually-hidden">Reply: </span><% end %><%= comment.author_name.presence || "Anonymous" %>
+  <div class="muted"><%= comment.author_email %></div>
+</td>
+<td><%= comment_preview(comment.content) %></td>
+<td class="muted"><%= link_to comment.post.title, edit_admin_post_path(comment.post) %></td>
+<td>
+  <%= status_pill(comment.approved? ? "published" : "pending") %>
+  <% if comment.trashed_at %>
+    <%# The pill is the state Restore brings back. %>
+    <div class="muted">Trashed <%= time_ago_in_words(comment.trashed_at) %> ago</div>
+  <% end %>
+</td>

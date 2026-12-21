@@ -25,7 +25,7 @@ class Post < ApplicationRecord
   before_save :set_published_at
   before_save :set_content_plain
 
-  def approved_comments = comments.where(approved: true).order(:published_at)
+  def approved_comments = comments.approved.order(:published_at)
 
   # Comma-separated tag names, so the admin can create tags inline instead of
   # only picking from ones that already exist.

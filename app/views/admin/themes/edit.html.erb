@@ -47,8 +47,10 @@
         <p style="margin-top:0">
           <strong><%= @bundle.name %></strong> <%= @bundle.version %><br>
           <% if @bundle.author.present? %>
-            <% if @bundle.author_url.present? %>
-              <%= link_to @bundle.author, @bundle.author_url, rel: "noopener noreferrer", target: "_blank" %>
+            <%# author_url is from theme.json, and an uploaded theme is untrusted:
+                SafeUrl lets only http and https through. %>
+            <% if (author_url = KantanPress::SafeUrl.call(@bundle.author_url)) %>
+              <%= link_to @bundle.author, author_url, rel: "noopener noreferrer", target: "_blank" %>
             <% else %>
               <%= @bundle.author %>
             <% end %>

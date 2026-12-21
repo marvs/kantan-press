@@ -165,6 +165,56 @@ RSpec.describe "Admin::Settings" do
       end
     end
 
+    describe "publish new comments at once" do
+      def checkbox = response.body[/<input[^>]*id="settings_publish_new_comments"[^>]*>/].to_s
+
+      it "is off until the admin turns it on" do
+        get admin_settings_path
+
+        expect(checkbox).to include('type="checkbox"')
+        expect(checkbox).not_to include("checked")
+      end
+
+      it "can be turned on" do
+        patch admin_settings_path, params: { settings: { publish_new_comments: "1" } }
+
+        expect(SiteSetting.get(:publish_new_comments)).to eq("1")
+        follow_redirect!
+        expect(checkbox).to include("checked")
+      end
+
+      # The form sends a hidden "0" for an unticked box. Stored as "0", not
+      # cleared, so it wins over KANTAN_PUBLISH_NEW_COMMENTS.
+      it "can be turned off again" do
+        SiteSetting.set(:publish_new_comments, "1")
+
+        patch admin_settings_path, params: { settings: { publish_new_comments: "0" } }
+
+        expect(SiteSetting.get(:publish_new_comments)).to eq("0")
+        expect(KantanPress::Config.publish_new_comments?).to be(false)
+      end
+
+      it "stores anything but \"1\" as off" do
+        patch admin_settings_path, params: { settings: { publish_new_comments: "yes" } }
+
+        expect(SiteSetting.get(:publish_new_comments)).to eq("0")
+      end
+
+      it "says why posts have no form while the Turnstile keys are missing" do
+        get admin_settings_path
+
+        expect(response.body).to include("KANTAN_TURNSTILE_SITE_KEY", "KANTAN_TURNSTILE_SECRET_KEY")
+      end
+
+      it "does not mention the keys once both are set" do
+        allow(KantanPress::Config).to receive_messages(turnstile_site_key: "site", turnstile_secret_key: "secret")
+
+        get admin_settings_path
+
+        expect(response.body).not_to include("KANTAN_TURNSTILE_SITE_KEY")
+      end
+    end
+
     it "ignores a key that is not a known setting" do
       patch admin_settings_path, params: { settings: { site_title: "Tech and FI", s3_secret_access_key: "stolen" } }
 

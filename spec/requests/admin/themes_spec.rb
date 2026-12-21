@@ -170,6 +170,30 @@ RSpec.describe "Admin::Themes" do
       end
     end
 
+    # theme.json comes from whoever made the theme, and an uploaded theme is
+    # untrusted. A javascript: href would run on the admin's origin, with the
+    # admin's session, on a click.
+    describe "the theme's author link" do
+      def theme_by(author_url)
+        write_theme(slug: "downloaded", parent: uploaded_root,
+                    manifest: { "name" => "Downloaded", "author" => "Theme Maker", "author_url" => author_url })
+        get edit_admin_theme_path("downloaded")
+      end
+
+      it "links the author's name to an http or https address" do
+        theme_by("https://example.com/maker")
+
+        expect(response.body).to match(%r{<a[^>]*href="https://example.com/maker"[^>]*>Theme Maker</a>})
+      end
+
+      it "shows the name without a link for any other address" do
+        theme_by("javascript:alert(document.cookie)")
+
+        expect(response.body).to include("Theme Maker")
+        expect(response.body).not_to include("javascript:alert")
+      end
+    end
+
     describe "settings" do
       it "renders a field for every setting the theme declares" do
         get edit_admin_theme_path("independent")

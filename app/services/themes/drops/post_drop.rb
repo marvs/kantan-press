@@ -1,8 +1,11 @@
 module Themes
   module Drops
     class PostDrop < BaseDrop
-      def initialize(post)
+      # comment_form_html is the form the app rendered for this post, or nil.
+      # Only a single post's page passes one; a post in a list has no form.
+      def initialize(post, comment_form_html: nil)
         @post = post
+        @comment_form_html = comment_form_html
         super()
       end
 
@@ -36,15 +39,30 @@ module Themes
       def comments = comment_drops
       def comment_count = comment_drops.size
 
+      # Raw: the app rendered it, with the CSRF token, the field names and the
+      # Turnstile widget. A theme prints it where the form goes. Nil on a page,
+      # in a list, and while the Turnstile keys are missing.
+      def comment_form_html = @comment_form_html
+
       def featured_image
         media = @post.featured_media_item
         MediaItemDrop.new(media) if media&.stored?
       end
 
       private
+        # In thread order, so a reply follows the comment it answers. A reply
+        # link only while there is a form to reply with.
         def comment_drops
-          @comment_drops ||= @post.approved_comments.map { |comment| CommentDrop.new(comment) }
+          @comment_drops ||= Comments::ThreadOrder.call(@post.approved_comments).map do |entry|
+            CommentDrop.new(entry.comment, reply: entry.reply, reply_url: (reply_url(entry.comment) if @comment_form_html))
+          end
         end
+
+        # replytocom is WordPress's own parameter, so an old reply link from
+        # the WordPress site still opens the form for that comment. The form's
+        # script opens the dialog over the page, and the anchor puts the comment
+        # being answered behind it, so closing the dialog leaves the reader there.
+        def reply_url(comment) = routes.post_path(@post.slug, replytocom: comment.id, anchor: "comment-#{comment.id}")
 
         # String#truncate, not the view helper: the helper escapes its result,
         # and this text is escaped once on the way out by #excerpt.

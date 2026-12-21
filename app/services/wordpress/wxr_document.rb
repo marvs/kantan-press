@@ -19,7 +19,7 @@ module Wordpress
 
     Term = Data.define(:wp_term_id, :name, :slug, :description, :parent_slug)
     Comment = Data.define(:wp_comment_id, :author_name, :author_email, :author_url,
-                          :content, :published_at, :approved, :wp_parent_id)
+                          :content, :published_at, :approved, :trashed, :wp_parent_id)
     Item = Data.define(:wp_post_id, :title, :slug, :content, :excerpt, :status,
                        :post_type, :published_at, :link, :attachment_url,
                        :category_slugs, :tag_slugs, :meta, :comments)
@@ -124,15 +124,21 @@ module Wordpress
 
       def comments(node)
         node.xpath("wp:comment", namespaces).map do |comment|
+          # WordPress keeps one status in comment_approved: "1", "0", "spam"
+          # or "trash". Only "1" is shown on the site.
+          status = text_at(comment, "wp:comment_approved")
           Comment.new(
             wp_comment_id: text_at(comment, "wp:comment_id").presence&.to_i,
-            author_name: text_at(comment, "wp:comment_author"),
+            # WordPress stores the name HTML-escaped ("Tom &amp; Jerry"). Here
+            # a name is plain text, and every page escapes it.
+            author_name: KantanPress::DecodeEntities.call(text_at(comment, "wp:comment_author")),
             author_email: text_at(comment, "wp:comment_author_email"),
             author_url: text_at(comment, "wp:comment_author_url"),
             content: text_at(comment, "wp:comment_content"),
             published_at: parse_time(text_at(comment, "wp:comment_date_gmt"),
                                      text_at(comment, "wp:comment_date")),
-            approved: text_at(comment, "wp:comment_approved") == "1",
+            approved: status == "1",
+            trashed: status == "trash",
             wp_parent_id: text_at(comment, "wp:comment_parent").presence&.to_i
           )
         end
