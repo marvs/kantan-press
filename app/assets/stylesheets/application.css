@@ -875,6 +875,22 @@ textarea.content-editor { min-height: 30rem; }
   display: none;
 }
 
+/* Gutenberg sizes popovers to min-content, which suits menus but shrinks the
+   block settings to their longest word. Those controls are designed for the
+   280px sidebar WordPress docks them in, so give the popover that width. */
+.field .editor .iso-inspector .components-popover__content {
+  width: 280px;
+  max-width: calc(100vw - 2rem);
+}
+
+/* The bundle clears the background of any popover button on hover, focus and
+   press, including one that is switched on. That one's icon is white, so it
+   vanished. Limited to the block settings: toolbar buttons paint their pressed
+   state on ::before and must keep a transparent background. */
+.field .editor .iso-inspector .components-button.is-pressed {
+  background-color: #1e1e1e;
+}
+
 /* Gutenberg treats each list item as its own block, so the editor's default
    block spacing lands between bullets and the list sprawls. Only the list as a
    whole should carry that gap. */
@@ -911,7 +927,12 @@ textarea.content-editor { min-height: 30rem; }
 }
 
 .post-toolbar h1 { font-size: 1.4rem; margin: 0; }
-.post-toolbar__actions { display: flex; align-items: center; gap: 0.5rem; }
+/* Wraps on a phone, where four buttons in a row would put Save off the screen. */
+.post-toolbar__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem; }
+
+/* Shown last, but first of the submit buttons in the HTML: Enter in the title
+   field presses the first one, and that has to be Save rather than Preview. */
+.post-toolbar__save { order: 1; }
 
 .btn-block { width: 100%; }
 
@@ -1011,6 +1032,8 @@ textarea.content-editor { min-height: 30rem; }
 .settings-drawer__body .card + .card { margin-top: 1rem; }
 
 .settings-drawer__foot {
+  display: flex;
+  gap: 0.5rem;
   padding: 0.8rem 1rem;
   background: #fff;
   border-top: 1px solid var(--rule);

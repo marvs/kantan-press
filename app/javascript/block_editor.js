@@ -122,4 +122,7 @@
 
   document.addEventListener("DOMContentLoaded", attach);
   document.addEventListener("turbo:load", attach);
+  // A refused save shows the form again with only turbo:render, no turbo:load.
+  // attach does nothing on a textarea it has set up already.
+  document.addEventListener("turbo:render", attach);
 })();

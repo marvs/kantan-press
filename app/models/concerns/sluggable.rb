@@ -1,10 +1,12 @@
 module Sluggable
   extend ActiveSupport::Concern
 
+  FORMAT = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
+
   included do
     before_validation :generate_slug, if: -> { slug.blank? }
     validates :slug, presence: true, uniqueness: true,
-                     format: { with: /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/,
+                     format: { with: FORMAT,
                                message: "must be lowercase words separated by hyphens" }
   end
 

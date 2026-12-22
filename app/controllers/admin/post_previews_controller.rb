@@ -1,0 +1,26 @@
+module Admin
+  # The Preview button in the post editor. It posts the whole form here, into a
+  # tab of its own, and gets back the page a reader would see. Nothing is saved.
+  #
+  # The response is the request's own HTML, unescaped, on this site's origin.
+  # That is only safe because the request has to come from the admin's own form:
+  # never skip the sign-in or the forgery check here, and never render from a
+  # GET, or a link on another site could run a script as the admin.
+  class PostPreviewsController < BaseController
+    include PostParams
+    include PostRendering
+
+    # For the ERB views, which show when a theme fails. A theme brings its own.
+    layout "application"
+
+    # Where a sign-in lands when the session ended while someone was writing:
+    # the way back to a page is a GET. The editor is still open in its own tab.
+    def show = redirect_to(admin_posts_path)
+
+    def create
+      saved_post = Post.find(params[:post_id]) if params[:post_id].present?
+
+      render_preview Posts::BuildPreview.call(attributes: post_params, author: Current.user, saved_post: saved_post)
+    end
+  end
+end

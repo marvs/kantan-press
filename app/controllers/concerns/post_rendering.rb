@@ -1,8 +1,9 @@
 # Renders one post or page with its comments and, on a post, the comment form.
 #
-# Shared because two actions show a post: PostsController#show, and
+# Shared because three actions show a post: PostsController#show,
 # CommentsController#create when a comment is refused and the post shows again
-# with the form filled in and the errors above it.
+# with the form filled in and the errors above it, and the editor's Preview,
+# Admin::PostPreviewsController#create.
 module PostRendering
   extend ActiveSupport::Concern
 
@@ -15,11 +16,30 @@ module PostRendering
 
       # "posts/show" rather than :show, which in CommentsController would look
       # for comments/show.
-      render_themed(post.type_page? ? "page" : "post", fallback: "posts/show", status: status,
+      render_themed(post_template(post), fallback: "posts/show", status: status,
                     head_html: helpers.article_structured_data_tag(post),
                     page: post_page_drop(post),
                     post: Themes::Drops::PostDrop.new(post, comment_form_html: @comment_form_html))
     end
+
+    # The page a reader would get for a post that is not saved, from
+    # Posts::BuildPreview. The comments go by themselves, because an unsaved
+    # post has none; with no form passed, the whole section goes.
+    #
+    # Nothing that describes a public page to a search engine or a link preview:
+    # this one has no address, and an unsaved image is a data: URL, so each
+    # mention of it in <head> would carry the whole file again. @preview tells
+    # the ERB view the same.
+    def render_preview(post)
+      @post = post
+      @preview = true
+
+      render_themed(post_template(post), fallback: "posts/show",
+                    page: Themes::Drops::PageDrop.new(title: "Preview: #{post.title}", kind: "article"),
+                    post: Themes::Drops::PostDrop.new(post))
+    end
+
+    def post_template(post) = post.type_page? ? "page" : "post"
 
     # Rendered here, not in the theme, so the CSRF token, the field names and
     # the Turnstile widget are right under any theme. Nil on a page and while

@@ -247,6 +247,20 @@ from the WordPress site, the URL shows the post at that comment with the dialog
 open. Keep `rel="nofollow"` on the link, so search engines do not crawl one copy
 of the post per comment.
 
+### Previews
+
+The Preview button in the post editor renders `post.liquid` or `page.liquid` with
+edits that are not saved. A theme needs nothing special for it, but some fields
+differ from the live page:
+
+| Field | In a preview |
+|---|---|
+| `post.id` | Nil: the post may not exist yet |
+| `post.featured_image.url` | A `data:` URL when the author has just picked the file, so do not add a query string or a size to it |
+| `post.comments`, `post.comment_form_html` | Empty and nil |
+| `page.title` | Starts with "Preview: " |
+| `page.description`, `page.canonical_url`, `page.image_url`, `page.published_time` | Nil: a preview has no public address |
+
 ### `pagination` (index) and `archive` (archives)
 
 `pagination.current_page`, `total_pages`, `previous_url`, `next_url`. The urls

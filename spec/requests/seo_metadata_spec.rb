@@ -117,5 +117,14 @@ RSpec.describe "search engine metadata" do
     end
 
     include_examples "the head of a post"
+
+    # The layout put the escaped title into a plain string, and escaped it again.
+    it "escapes the title once in the browser tab" do
+      create(:post, slug: "pets", title: "Cats & dogs")
+
+      get "/pets/"
+
+      expect(response.body).to include("<title>Cats &amp; dogs - ")
+    end
   end
 end

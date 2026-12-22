@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <title><%= "#{content_for(:title)} - " if content_for?(:title) %><%= KantanPress::Config.site_title %></title>
+    <title><% if content_for?(:title) %><%= content_for(:title) %> - <% end %><%= KantanPress::Config.site_title %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>

@@ -70,4 +70,7 @@
 
   document.addEventListener("DOMContentLoaded", wire);
   document.addEventListener("turbo:load", wire);
+  // A refused save shows the form again with only this event, and the drawer is
+  // where most of the fields to correct are.
+  document.addEventListener("turbo:render", wire);
 })();

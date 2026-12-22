@@ -17,6 +17,10 @@ Rails.application.routes.draw do
       end
     end
 
+    # The editor's Preview button. One address for a saved post (?post_id=) and
+    # for a new one. show only redirects; see the controller.
+    resource :post_preview, only: [ :show, :create ]
+
     resources :media_items, only: [ :index, :destroy ] do
       member { post :retry_fetch }
       collection do

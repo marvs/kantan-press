@@ -1,4 +1,6 @@
-<% content_for :title, @post.title %>
+<%# @preview: the editor's Preview button, from PostRendering#render_preview,
+    which says why the metadata is left out. %>
+<% content_for :title, @preview ? "Preview: #{@post.title}" : @post.title %>
 
 <% content_for :head do %>
   <% description = excerpt_plain_text(@post, length: 160) %>
@@ -15,7 +17,7 @@
   <% end %>
   <link rel="canonical" href="<%= post_url(@post.slug) %>">
   <%= article_structured_data_tag(@post) %>
-<% end %>
+<% end unless @preview %>
 
 <article class="post-article">
   <h1><%= @post.title %></h1>

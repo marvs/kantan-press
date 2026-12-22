@@ -1,4 +1,7 @@
-<%= form_with model: [ :admin, post ] do |form| %>
+<%# The session-wide token, the same one the layout's csrf-token meta tag has.
+    Rails' default is a token tied to this form's own address, and the Preview
+    button sends the form to a second one. %>
+<%= form_with model: [ :admin, post ], authenticity_token: form_authenticity_token do |form| %>
   <%# Actions stay out of the drawer: saving must never require opening a panel. %>
   <div class="post-toolbar">
     <h1><%= heading %></h1>
@@ -11,7 +14,11 @@
               target: "_blank", rel: "noopener" %>
       <% end %>
 
-      <%= form.submit post.persisted? ? "Save post" : "Create post", class: "btn" %>
+      <%= form.submit post.persisted? ? "Save post" : "Create post", class: "btn post-toolbar__save" %>
+
+      <%# After Save, though CSS shows it before: Enter in the title field presses
+          the form's first submit button. %>
+      <%= render "admin/posts/preview_button", form: form, post: post, css_class: "btn btn-secondary btn-small" %>
     </div>
   </div>
 
@@ -114,7 +121,7 @@
 
           <div class="field">
             <%= label_tag "post_new_tag_names", "Add new tags" %>
-            <%= text_field_tag "post[new_tag_names]", nil, id: "post_new_tag_names",
+            <%= text_field_tag "post[new_tag_names]", @typed_tags, id: "post_new_tag_names",
                   placeholder: "comma, separated" %>
             <p class="hint">Created and attached on save.</p>
           </div>
@@ -179,18 +186,31 @@
       <% if post.persisted? %>
         <div class="card">
           <div class="card-body">
-            <%= button_to "Delete post", admin_post_path(post), method: :delete,
-                  class: "btn btn-danger btn-block",
-                  form: { data: { turbo_confirm: "Delete “#{post.title}” permanently?" } } %>
+            <%# Submits the form at the end of this file, by id. Never button_to
+                here: see the note on that form. %>
+            <%= button_tag "Delete post", type: "submit", form: "delete-post",
+                  class: "btn btn-danger btn-block" %>
           </div>
         </div>
       <% end %>
     </div>
 
     <%# Sticky so a long settings panel never scrolls Save out of reach. The
-        toolbar keeps its own copy for when the drawer is shut. %>
+        toolbar keeps its own copies for when the drawer is shut; the open
+        drawer covers them. %>
     <footer class="settings-drawer__foot">
+      <%= render "admin/posts/preview_button", form: form, post: post, css_class: "btn btn-secondary" %>
       <%= form.submit post.persisted? ? "Save post" : "Create post", class: "btn btn-block" %>
     </footer>
   </aside>
+<% end %>
+
+<%# Outside the post form, because HTML has no form inside a form. A browser drops
+    the inner tag and gives its fields to the outer form, so a button_to in the
+    drawer put a second _method, "delete", into every save: Delete saved the
+    post, and a Save made before Turbo had loaded deleted it. %>
+<% if post.persisted? %>
+  <%= form_with url: admin_post_path(post), method: :delete, id: "delete-post",
+        data: { turbo_confirm: "Delete “#{post.title}” permanently?" } do %>
+  <% end %>
 <% end %>

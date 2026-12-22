@@ -10,12 +10,9 @@ class MediaUploader
   MAX_BYTES = 25.megabytes
   PERMITTED_TYPES = %w[image/jpeg image/png image/gif image/webp image/avif image/svg+xml].freeze
 
-  def initialize(store: ObjectStore.current, clock: Time)
-    @store = store
-    @clock = clock
-  end
-
-  def call(upload)
+  # The type and the bytes of an image call would accept, for a caller that shows
+  # one without storing it. Raises Error for anything else.
+  def self.read(upload)
     # params[:file] is whatever the request sent; a hand-made POST can make it
     # a string, which has no name or type to check.
     raise Error, "No file was received." unless upload.respond_to?(:original_filename)
@@ -29,6 +26,25 @@ class MediaUploader
 
     body = upload.read
     raise Error, "File is empty." if body.blank?
+
+    [ content_type, body ]
+  end
+
+  def self.normalize_type(upload)
+    declared = upload.content_type.to_s.split(";").first&.strip
+    return declared if declared.present? && declared != "application/octet-stream"
+
+    Rack::Mime.mime_type(File.extname(upload.original_filename.to_s), "application/octet-stream")
+  end
+  private_class_method :normalize_type
+
+  def initialize(store: ObjectStore.current, clock: Time)
+    @store = store
+    @clock = clock
+  end
+
+  def call(upload)
+    content_type, body = self.class.read(upload)
 
     key = unique_key_for(upload.original_filename)
     @store.upload(key: key, io: StringIO.new(body), content_type: content_type)
@@ -45,13 +61,6 @@ class MediaUploader
   end
 
   private
-    def normalize_type(upload)
-      declared = upload.content_type.to_s.split(";").first&.strip
-      return declared if declared.present? && declared != "application/octet-stream"
-
-      Rack::Mime.mime_type(File.extname(upload.original_filename.to_s), "application/octet-stream")
-    end
-
     # Mirrors WordPress's uploads layout, and appends a short suffix rather than
     # overwriting when a name is already taken.
     def unique_key_for(original_filename)

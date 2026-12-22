@@ -1,0 +1,13 @@
+<%# Sends the whole post form, unsaved edits and picked image included, to
+    Admin::PostPreviewsController in another tab. One tab per post, so a second
+    click refreshes it instead of opening one more.
+
+    The button's own _method overrides the form's patch: a plain submit sends
+    both, and Rails reads the last. It has to be a plain submit, because Turbo
+    would load the preview into this tab, over the editor.
+
+    Locals: form, post, css_class. %>
+<%= form.button "Preview", type: "submit", name: "_method", value: "post", class: css_class,
+      formaction: admin_post_preview_path(post_id: post.id),
+      formtarget: "post-preview-#{post.id || "new"}",
+      data: { turbo: false } %>

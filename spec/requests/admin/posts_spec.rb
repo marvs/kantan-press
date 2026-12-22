@@ -117,6 +117,87 @@ RSpec.describe "Admin::Posts" do
       expect(response.body).to include("View")
     end
 
+    # Parsed with HTML5 rules on purpose. A form inside a form is dropped by the
+    # browser and its hidden fields join the outer one, so a "Delete post" form
+    # inside the post form gave it a second _method, "delete". Turbo reads the
+    # first and turned Delete into Save; a plain submit uses the last and turned
+    # Save into Delete. A string match on the body sees nothing wrong.
+    describe "the edit form's submit buttons" do
+      let(:record) { create(:post, title: "Keep me") }
+      let(:page) { Nokogiri::HTML5(response.body) }
+      let(:post_form) { page.at_css("#post_content").ancestors("form").first }
+
+      before { get edit_admin_post_path(record) }
+
+      it "sends one _method with the post, and it is not delete" do
+        expect(post_form.css("input[name=_method]").map { |field| field["value"] }).to eq([ "patch" ])
+      end
+
+      it "gives Delete post a form of its own, which still asks first" do
+        button = page.css("button").find { |candidate| candidate.text.strip == "Delete post" }
+        delete_form = page.at_css("form##{button["form"]}")
+
+        expect(delete_form["action"]).to eq(admin_post_path(record))
+        expect(delete_form.css("[name=_method]").map { |field| field["value"] }).to eq([ "delete" ])
+        expect(delete_form["data-turbo-confirm"]).to include("Keep me")
+        expect(delete_form.ancestors("form")).to be_empty
+      end
+    end
+
+    describe "the Preview button" do
+      let(:page) { Nokogiri::HTML5(response.body) }
+      let(:post_form) { page.at_css("#post_content").ancestors("form").first }
+      let(:submits) { post_form.css("[type=submit]:not([form])") }
+      let(:button) { submits.find { |candidate| candidate.text.strip == "Preview" } }
+
+      it "sends the whole form to the preview, in a tab of the post's own" do
+        record = create(:post, :draft)
+
+        get edit_admin_post_path(record)
+
+        expect(button["formaction"]).to eq(admin_post_preview_path(post_id: record.id))
+        expect(button["formtarget"]).to eq("post-preview-#{record.id}")
+      end
+
+      it "is there before a new post is first saved" do
+        get new_admin_post_path
+
+        expect(button["formaction"]).to eq(admin_post_preview_path)
+        expect(button["formtarget"]).to eq("post-preview-new")
+      end
+
+      # Turbo would fetch the page into this tab, over the editor.
+      it "keeps Turbo out of it" do
+        get new_admin_post_path
+
+        expect(button["data-turbo"]).to eq("false")
+      end
+
+      # The edit form carries _method=patch. A plain submit sends both, in page
+      # order, and Rails reads the last.
+      it "asks for a POST, after the form's own _method" do
+        get edit_admin_post_path(create(:post))
+
+        expect(post_form.css("[name=_method]").map { |field| field["value"] }).to eq(%w[patch post post])
+      end
+
+      # The open drawer covers the toolbar, and it is where the image, the tags
+      # and the excerpt are set. Save has a second copy there for that reason.
+      it "is in the settings drawer as well" do
+        get edit_admin_post_path(create(:post))
+
+        in_drawer = page.css(".settings-drawer__foot button").map { |candidate| candidate.text.strip }
+        expect(in_drawer).to eq([ "Preview" ])
+      end
+
+      # Enter in the title field presses the form's first submit button.
+      it "comes after Save post, so Enter still saves" do
+        get edit_admin_post_path(create(:post))
+
+        expect(submits.first["value"]).to eq("Save post")
+      end
+    end
+
     describe "taxonomy controls" do
       it "renders categories and tags as checkboxes rather than a multi-select" do
         create(:category, name: "AI")
@@ -154,6 +235,46 @@ RSpec.describe "Admin::Posts" do
         patch admin_post_path(record), params: { post: { new_tag_names: "Ruby, , ,  " } }
 
         expect(record.reload.tags.map(&:name)).to eq([ "Ruby" ])
+      end
+
+      # It used to be a bare error page, with the whole edit gone.
+      it "shows the form again when a tag cannot be saved, with everything typed" do
+        record = create(:post, title: "Saved title")
+
+        patch admin_post_path(record), params: { post: { title: "Edited title", content: "<p>Edited.</p>", new_tag_names: "Ruby, 日本" } }
+
+        page = Nokogiri::HTML5(response.body)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(page.at_css(".errors").text).to include("The tag “日本” needs at least one Latin letter or number.")
+        expect(page.at_css("#post_title")["value"]).to eq("Edited title")
+        expect(page.at_css("#post_content").text.strip).to eq("<p>Edited.</p>")
+        expect(page.at_css("#post_new_tag_names")["value"]).to eq("Ruby, 日本")
+        expect(record.reload.title).to eq("Saved title")
+      end
+
+      it "keeps a new tag typed, and does not create it, when something else is wrong" do
+        category = create(:category)
+        record = create(:post, title: "Saved title")
+
+        [ [ :patch, admin_post_path(record) ], [ :post, admin_posts_path ] ].each do |verb, path|
+          public_send(verb, path, params: { post: { title: "", content: "x", new_tag_names: "Kamal", category_ids: [ category.id ] } })
+
+          page = Nokogiri::HTML5(response.body)
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(page.at_css("#post_new_tag_names")["value"]).to eq("Kamal")
+          expect(page.at_css("#post_category_ids_#{category.id}")["checked"]).to be_present
+        end
+
+        expect(Tag.count).to eq(0)
+        expect(Post.find(record.id).categories).to be_empty
+      end
+
+      it "does the same on a new post" do
+        expect { post admin_posts_path, params: { post: { title: "A post", content: "x", new_tag_names: "日本" } } }
+          .not_to change(Post, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include("The tag “日本” needs", 'value="日本"')
       end
     end
 

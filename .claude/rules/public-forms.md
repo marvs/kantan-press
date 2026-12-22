@@ -50,4 +50,6 @@ opens it, see `public-scripts.md`.
   share one token and their submits fail.
 - **The test environment turns off forgery protection.** A spec about the CSRF
   token or the session cookie sets `ActionController::Base.allow_forgery_protection
-  = true` in an `around` block, or it proves nothing.
+  = true` in an `around` block, or it proves nothing. When the spec signs in first,
+  set it in a `before` and set it back in an `after`: an `around` starts before
+  `sign_in`, whose request has no token. `spec/requests/admin/post_previews_spec.rb`.

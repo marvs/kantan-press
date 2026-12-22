@@ -28,13 +28,11 @@ class Post < ApplicationRecord
   def approved_comments = comments.approved.order(:published_at)
 
   # Comma-separated tag names, so the admin can create tags inline instead of
-  # only picking from ones that already exist.
+  # only picking from ones that already exist. Raises on a name that gives no
+  # slug; Posts::Save refuses those first, with a message for the form.
   def add_tag_names(names)
-    Array(names.to_s.split(",")).filter_map do |raw|
-      name = raw.strip
-      next if name.blank?
-
-      tag = Tag.find_by(slug: name.parameterize) || Tag.create!(name: name)
+    Tag.from_names(names).each do |tag|
+      tag.save! if tag.new_record?
       tags << tag unless tags.include?(tag)
     end
   end

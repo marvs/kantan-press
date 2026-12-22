@@ -108,6 +108,22 @@ RSpec.describe MediaUploader do
     end
   end
 
+  # For a caller that shows an image without keeping it, such as the post
+  # preview. The refusals are the ones above: call goes through read.
+  describe ".read" do
+    it "returns the type and the bytes of an image it would accept, and stores nothing" do
+      expect(described_class.read(uploaded("photo.png", png_bytes))).to eq([ "image/png", png_bytes ])
+      expect(ObjectStore.current.uploads).to be_empty
+      expect(MediaItem.count).to eq(0)
+    end
+
+    it "refuses what call refuses" do
+      expect { described_class.read("photo.png") }.to raise_error(described_class::Error, "No file was received.")
+      expect { described_class.read(uploaded("notes.pdf", "%PDF")) }
+        .to raise_error(described_class::Error, "application/pdf is not an allowed image type.")
+    end
+  end
+
   it "records nothing when the store fails, so no row points at a missing object" do
     allow(store).to receive(:upload).and_raise(ObjectStore::UploadError, "bucket said no")
 

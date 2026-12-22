@@ -65,4 +65,6 @@
 
   document.addEventListener("DOMContentLoaded", init);
   document.addEventListener("turbo:load", init);
+  // A refused save shows the form again with only this event.
+  document.addEventListener("turbo:render", init);
 })();

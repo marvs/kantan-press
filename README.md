@@ -11,7 +11,8 @@ It runs on Rails 8.1 and SQLite, and deploys to a single server with Kamal.
 
 - Imports posts, pages, categories, tags, comments and images from a WordPress
   export file
-- Gutenberg block editor with image uploads
+- Gutenberg block editor with image uploads, and a preview of unsaved edits in
+  your theme
 - Media storage on Cloudflare R2, AWS S3, DigitalOcean Spaces or any other
   S3-compatible service
 - Themes written in Liquid, installed from a zip file
