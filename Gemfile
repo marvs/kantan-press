@@ -1,4 +1,7 @@
-source "https://rubygems.org"
+# Bundler skips versions published less than 3 days ago, so a compromised release
+# has time to be noticed and pulled. For an urgent security fix, bypass it for
+# that gem alone: bundle update --conservative --cooldown 0 <gem>
+source "https://rubygems.org", cooldown: 3
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
 gem "rails", "~> 8.1.3", ">= 8.1.3.1"
@@ -29,8 +32,9 @@ gem "aws-sdk-s3", "~> 1.248", require: false
 # read the database, ENV, or the S3 credentials.
 gem "liquid", "~> 5.14"
 
-# Unpacks an uploaded theme .zip
-gem "rubyzip", "~> 3.5", require: "zip"
+# Unpacks an uploaded theme .zip. 3.9 is the first release that enforces an
+# entry's declared size on every read, not only on extract.
+gem "rubyzip", "~> 3.9", require: "zip"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
