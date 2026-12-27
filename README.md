@@ -11,8 +11,8 @@ It runs on Rails 8.1 and SQLite, and deploys to a single server with Kamal.
 
 - Imports posts, pages, categories, tags, comments and images from a WordPress
   export file
-- Gutenberg block editor with image uploads, and a preview of unsaved edits in
-  your theme
+- Gutenberg block editor with image uploads, autosave, and a preview of unsaved
+  edits in your theme
 - Media storage on Cloudflare R2, AWS S3, DigitalOcean Spaces or any other
   S3-compatible service
 - Themes written in Liquid, installed from a zip file
@@ -255,12 +255,16 @@ turns into a player when the page is rendered.
 The editor reads and writes the same format, so blocks you don't touch stay as they
 were.
 
+What you type is autosaved separately. A published post changes only when you save
+it, and the editor opens with your unsaved changes until then.
+
 ## Limitations
 
 - Comments have a name and a text only: no email and no website. No email tells
   you when one is waiting: the **Comments** link in the admin shows how many are
   held. Pages take no new comments.
 - Every user is an admin, and there is no screen for adding users.
+- There are no revisions. Saving a post replaces the text it had before.
 - Classic editor posts are shown exactly as WordPress stored them. WordPress adds
   paragraph tags and expands shortcodes such as `[caption]` when it displays a
   post, and Kantan Press does neither, so some older posts may need editing.

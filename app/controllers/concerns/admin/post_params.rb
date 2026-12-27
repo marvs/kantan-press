@@ -1,6 +1,7 @@
 module Admin
-  # The post form's fields. Two actions read the same form: PostsController
-  # saves it, and PostPreviewsController shows it without saving.
+  # The post form's fields, for the controllers that read the form: PostsController
+  # saves it, PostPreviewsController shows it without saving, and
+  # PostAutosavesController keeps what was typed.
   module PostParams
     extend ActiveSupport::Concern
 
@@ -14,5 +15,8 @@ module Admin
                               :featured_image, :tag_names,
                               { category_ids: [] } ])
       end
+
+      # Which page in the browser this comes from: see PostAutosave.known_to.
+      def sent_from = { page_token: params[:page_token].to_s, seen: params[:seen].to_s }
   end
 end

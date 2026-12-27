@@ -15,18 +15,15 @@
     <%= stylesheet_link_tag "fonts", "application", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
 
-    <%# The sign-in page shares this layout and opts out: it is the way into the
-        admin, not part of the site readers visit. %>
-    <%= google_analytics_tag unless content_for?(:skip_analytics) %>
+    <%= google_analytics_tag %>
   </head>
 
   <body class="site">
-    <%# A plain header for the pages the app renders itself: sign-in, and the
-        views that stand in when a theme raises. It has the name, the tagline and
-        the type of the Independent theme, so they read as the same site, but not
-        its band or its layout. The theme is Liquid and cannot be reached from
-        here, so what they share is a duplicate by intent, not an abstraction
-        waiting to happen. %>
+    <%# A plain header for the views that stand in when a theme raises. It has
+        the name, the tagline and the type of the Independent theme, so they read
+        as the same site, but not its band or its layout. The theme is Liquid and
+        cannot be reached from here, so what they share is a duplicate by intent,
+        not an abstraction waiting to happen. %>
     <header class="site-header">
       <div class="wrap">
         <p class="site-title"><a href="<%= root_path %>"><%= KantanPress::Config.site_title %></a></p>
@@ -35,26 +32,16 @@
           <p class="site-description"><%= KantanPress::Config.site_description %></p>
         <% end %>
 
-        <%# The sign-in page sets this: browsing categories is not what someone
-            is there to do, so the masthead keeps only the title and tagline. %>
-        <% unless content_for?(:hide_site_nav) %>
-          <nav class="site-nav">
-            <% Category.alphabetical.limit(8).each do |category| %>
-              <%= link_to category.name, category_path(category.slug) %>
-            <% end %>
-          </nav>
-        <% end %>
+        <nav class="site-nav">
+          <% Category.alphabetical.limit(8).each do |category| %>
+            <%= link_to category.name, category_path(category.slug) %>
+          <% end %>
+        </nav>
       </div>
     </header>
 
     <main class="site-main">
       <div class="wrap">
-        <% if flash[:notice].present? || flash[:alert].present? %>
-          <div class="flash <%= flash[:alert].present? ? 'flash-alert' : 'flash-notice' %>">
-            <%= flash[:alert].presence || flash[:notice] %>
-          </div>
-        <% end %>
-
         <%= yield %>
       </div>
     </main>

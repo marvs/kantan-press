@@ -1,23 +1,29 @@
-<% content_for :title, "Sign in" %>
-<% content_for :hide_site_nav, "yes" %>
-<% content_for :skip_analytics, "yes" %>
+<%# Where to start: after a refused sign-in the address is still there, so at the
+    password. The message is on the page when it loads, and nothing announces it
+    then. The field that gets the focus names it, so it is read all the same. %>
+<% start = { autofocus: true, aria: { describedby: ("sign-in-alert" if flash[:alert].present?) } } %>
+<% typed = @email_address.present? %>
 
-<div class="auth-card">
-  <h1 class="auth-card__title">Sign in</h1>
+<div class="sign-in__form">
+  <h1>Sign in</h1>
 
-  <%= form_with url: session_path, class: "auth-form" do |form| %>
+  <% if flash[:alert].present? %>
+    <p class="flash flash-alert" id="sign-in-alert" role="alert"><%= flash[:alert] %></p>
+  <% end %>
+
+  <%= form_with url: session_path do |form| %>
     <div class="field">
       <%= form.label :email_address, "Email address" %>
-      <%= form.email_field :email_address, required: true, autofocus: true,
-            autocomplete: "username", value: params[:email_address] %>
+      <%= form.email_field :email_address, class: "control", required: true, autocomplete: "username",
+            value: @email_address, **(typed ? {} : start) %>
     </div>
 
     <div class="field">
       <%= form.label :password, "Password" %>
-      <%= form.password_field :password, required: true,
-            autocomplete: "current-password", maxlength: 72 %>
+      <%= form.password_field :password, class: "control", required: true, autocomplete: "current-password",
+            maxlength: 72, **(typed ? start : {}) %>
     </div>
 
-    <%= form.submit "Sign in", class: "btn btn-primary auth-form__submit" %>
+    <%= form.submit "Sign in", class: "btn" %>
   <% end %>
 </div>

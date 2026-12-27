@@ -131,8 +131,8 @@ See `docs/THEMES.md` for the theme-author contract and
   the uploader, so neither is evidence.** Read the file's own leading bytes and
   require them to agree with the claimed type — an HTML document called
   `logo.png` and served back as `image/png` is stored XSS.
-  `Branding::FaviconUploader` is the worked example, including reading PNG
-  dimensions straight out of the IHDR header so no image gem is needed.
+  `KantanPress::ImageType` names an image from its bytes, for `MediaUploader` and
+  `Branding::FaviconUploader`, which also reads a PNG's size from its header.
 - **Check an upload's size before reading it.** `file.size` first, then `read`.
   A cap applied after the bytes are already a Ruby string caps nothing that
   matters.

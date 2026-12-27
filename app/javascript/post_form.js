@@ -118,7 +118,9 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", wire);
+  // At once, because the script is deferred and the page is there. The event
+  // DOMContentLoaded comes only after the large bundle of the block editor.
+  wire();
   document.addEventListener("turbo:load", wire);
   // A refused save shows the form again with only this event.
   document.addEventListener("turbo:render", wire);

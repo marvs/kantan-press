@@ -1,5 +1,5 @@
-/* The admin. Only the admin layout loads this file, so its rules cannot reach
-   the public pages or the sign-in form, which have application.css.
+/* The admin and the sign-in page, which is the way into it. The public pages
+   have application.css, so no rule here can reach them.
 
    Rules are written for classes and not for bare elements: the block editor
    lives on these pages too, and a rule for every <button> or <input> would
@@ -24,6 +24,8 @@
   --link-deep: #143a1f;
   --danger: #9c2a1c;
   --held: #f2bd4b;
+  --unsaved: #faefd2;
+  --unsaved-ink: #5d4508;
 
   --rail: #1c2a21;
   --rail-current: #33493b;
@@ -165,6 +167,60 @@ body.admin {
   .rail__nav { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
   .rail__nav .icon { display: none; }
   .rail__account { margin-top: 0; padding-top: 6px; }
+}
+
+/* ---------------------------------------------------------------- sign-in */
+
+/* The way in. The rail is wide here and holds the site's name, because nobody
+   is signed in yet to use its links. The name and "Sign in" stand on one line,
+   and the rest of each part hangs from it. That is why the dark part is the
+   frame's own background: a box as tall as the page could not give its line.
+   The space above is half the window less half the form. Centring would move it
+   all up when the message after a refused sign-in makes the form longer. */
+.sign-in {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-content: start;
+  align-items: baseline;
+  padding: clamp(48px, 50vh - 180px, 420px) 0 48px;
+  background: linear-gradient(to right, var(--rail) calc(100% * 5 / 12), transparent 0);
+}
+
+.sign-in__site { padding: 0 clamp(24px, 4.4vw, 72px); color: #fff; }
+
+.sign-in__name {
+  margin: 0;
+  max-width: 16ch;
+  font-size: clamp(38px, 4vw, 58px);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* The writing's voice under the name, as on the site. */
+.sign-in__tagline { margin: 14px 0 0; max-width: 40ch; color: #c9d4cc; font-family: var(--serif); font-size: 18px; }
+
+.sign-in__site a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 14px; color: #b9c8bd; text-underline-offset: 3px; }
+.sign-in__site a:hover { color: #fff; }
+.sign-in__site :focus-visible { outline-color: #fff; }
+
+.sign-in__main { padding: 0 var(--gutter); }
+.sign-in__form { max-width: 368px; margin: 0 auto; }
+.sign-in__form h1 { margin: 0 0 24px; font-size: 32px; line-height: 1.15; letter-spacing: -0.02em; }
+.sign-in__form .field { margin-bottom: 18px; }
+.sign-in__form .control { height: 46px; font-size: 17px; }
+.sign-in__form .btn { width: 100%; min-height: 46px; margin-top: 8px; }
+
+/* No room for two parts, and a phone's keyboard takes half of what there is: the
+   name lies on top and the fields follow at once, from the same left edge. */
+@media (max-width: 799px) {
+  .sign-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; align-content: stretch; align-items: stretch; padding: 0; background: none; }
+  .sign-in__site { padding: 24px max(24px, 50% - 184px) 14px; background: var(--rail); }
+  .sign-in__name { max-width: none; font-size: 30px; }
+  .sign-in__tagline { margin-top: 6px; font-size: 16px; }
+  .sign-in__site a { margin-top: 4px; }
+  .sign-in__main { padding: 32px 24px 48px; }
 }
 
 .admin-main {
@@ -440,7 +496,7 @@ select.control {
 .list-table .cell-more { width: 18%; }
 .list-table .cell-actions { width: 1%; text-align: right; }
 
-.row-title { color: var(--ink); font-size: 17px; font-weight: 700; overflow-wrap: anywhere; text-decoration: none; }
+.row-title { margin-right: 8px; color: var(--ink); font-size: 17px; font-weight: 700; overflow-wrap: anywhere; text-decoration: none; }
 .row-title:hover { color: var(--link); text-decoration: underline; }
 
 .post-cell { display: flex; align-items: center; gap: 16px; }
@@ -449,10 +505,12 @@ select.control {
 
 .thumb { flex: none; width: 64px; height: 42px; border-radius: 3px; background: var(--wash); object-fit: cover; }
 
-.tag { margin-left: 6px; padding: 1px 7px; border: 1px solid var(--control-edge); border-radius: 3px; color: var(--ink-soft); font-size: 13px; white-space: nowrap; }
+.tag { padding: 1px 7px; border: 1px solid var(--control-edge); border-radius: 3px; color: var(--ink-soft); font-size: 13px; white-space: nowrap; }
+.tag-unsaved { border-color: transparent; background: var(--unsaved); color: var(--unsaved-ink); }
 
 .row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
 .row-actions form { margin: 0; }
+.row-actions .btn { white-space: nowrap; }
 
 /* Too narrow for five columns: the post on top, what it is under it at the
    left, and its actions at the right. */
@@ -752,6 +810,10 @@ select.control {
 
 .editor-bar__about { display: flex; align-items: center; gap: 18px; min-height: 44px; }
 .editor-bar__about .status { white-space: normal; line-height: 1.25; }
+/* What readers see now, and what the autosave did: beside it, or under it where
+   there is no room. */
+.editor-bar__state { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; min-width: 0; }
+.editor-bar__note { color: var(--ink-soft); font-size: 14px; line-height: 1.25; }
 .editor-bar__back { flex: none; gap: 8px; margin-left: -8px; padding: 0 12px 0 8px; }
 .editor-bar__view { flex: none; margin-left: auto; padding: 0 14px; }
 
@@ -764,9 +826,30 @@ select.control {
   .editor-bar { grid-template-columns: minmax(0, 1fr); top: -54px; }
 }
 
+/* One line for the status and one for the note, or the bar would grow with the
+   first autosave and move the text. The panel has the date. The time is in a
+   span only where "not live yet" has to fit beside it. */
 @media (max-width: 479px) {
   .editor-bar__actions > * { flex: 1 1 auto; padding: 0 8px; }
+  .editor-bar__about { gap: 8px; }
+  .editor-bar__view { padding: 0 8px; }
+  .editor-bar__state:has(.editor-bar__note:not(:empty)) .editor-bar__date, .editor-bar__time { display: none; }
 }
+
+/* The editor opened with changes that are not in the post. */
+.unsaved { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; margin: 0; padding: 0 clamp(16px, 2.4vw, 28px); background: var(--unsaved); color: var(--unsaved-ink); }
+.unsaved > span { flex: 1 1 280px; max-width: max-content; padding: 11px 0; }
+.unsaved .text-button { color: inherit; }
+
+/* The button is on a line of its own here, which has its own space above it. */
+@media (max-width: 479px) {
+  .unsaved > span { padding-bottom: 0; }
+}
+
+/* What is typed now is on this page only, so this stays in view. */
+.autosave-alert { position: sticky; top: var(--bar); z-index: 3; margin: 0; padding: 11px clamp(16px, 2.4vw, 28px); background: #fae3df; color: #84210f; }
+.autosave-alert:empty { display: none; }
+.autosave-alert a { color: inherit; }
 
 .post-form__body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
 

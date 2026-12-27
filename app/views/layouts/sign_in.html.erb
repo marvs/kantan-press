@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Sign in &middot; <%= KantanPress::Config.site_title %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= site_favicon_tag %>
+    <%= javascript_importmap_tags %>
+    <%= stylesheet_link_tag "fonts", "admin", "data-turbo-track": "reload" %>
+  </head>
+
+  <%# The way into the admin, so it looks like the admin. It has a layout of its
+      own, because the admin's shows what only someone signed in may see, such as
+      the number of held comments. It is never the theme: a theme can be someone
+      else's code, and this page takes a password. %>
+  <body class="admin">
+    <div class="frame sign-in">
+      <header class="sign-in__site">
+        <p class="sign-in__name"><%= KantanPress::Config.site_title %></p>
+
+        <% if KantanPress::Config.site_description.present? %>
+          <p class="sign-in__tagline"><%= KantanPress::Config.site_description %></p>
+        <% end %>
+
+        <%= link_to "View site", root_path %>
+      </header>
+
+      <main class="sign-in__main">
+        <%= yield %>
+      </main>
+    </div>
+  </body>
+</html>

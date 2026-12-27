@@ -63,6 +63,13 @@ RSpec.describe "the block editor" do
       expect(body["type"]).to eq("image")
     end
 
+    # For the dialog of the featured image, which lists the images by this name.
+    it "says what the library calls the file" do
+      post upload_admin_media_items_path, params: { file: png_upload(filename: "My Photo.PNG") }
+
+      expect(response.parsed_body["filename"]).to eq("my-photo.png").and eq(MediaItem.last.filename)
+    end
+
     it "files uploads under the WordPress uploads convention" do
       travel_to Time.utc(2026, 5, 9) do
         post upload_admin_media_items_path, params: { file: png_upload }
@@ -107,6 +114,17 @@ RSpec.describe "the block editor" do
       expect(response.parsed_body["error"]).to match(/not an allowed image type/)
     end
 
+    it "rejects a page that says it is a picture, and stores nothing" do
+      page = Rack::Test::UploadedFile.new(StringIO.new("<!doctype html><script>alert(1)</script>"), "image/png",
+                                          original_filename: "photo.png")
+
+      expect { post upload_admin_media_items_path, params: { file: page } }.not_to change(MediaItem, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to start_with("The file is not a PNG image")
+      expect(ObjectStore.current.uploads).to be_empty
+    end
+
     it "rejects a request with no file" do
       post upload_admin_media_items_path
 
@@ -128,7 +146,7 @@ RSpec.describe "the block editor" do
       post upload_admin_media_items_path, params: { file: png_upload }
 
       expect(response).to have_http_status(:bad_gateway)
-      expect(response.parsed_body["error"]).to include("AccessDenied")
+      expect(response.parsed_body["error"]).to eq("Failed to upload x: AccessDenied.")
       expect(MediaItem.count).to eq(0)
     end
 
@@ -137,6 +155,16 @@ RSpec.describe "the block editor" do
       post upload_admin_media_items_path, params: { file: png_upload }
 
       expect(response).to redirect_to(new_session_path)
+    end
+
+    # A script would follow the redirect, and get the sign-in page as its answer.
+    it "tells a script that the author is signed out" do
+      delete session_path
+      post upload_admin_media_items_path, params: { file: png_upload }, headers: { "Accept" => "application/json" }
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(response.parsed_body).to eq("error" => "You are signed out. Sign in again in another tab, then try again.")
+      expect(MediaItem.count).to eq(0)
     end
   end
 end

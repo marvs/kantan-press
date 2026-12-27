@@ -6,12 +6,6 @@ module Posts
   # saved record, category_ids= and tags= write to the database at once, so a
   # preview of a live post would change it for readers.
   class BuildPreview
-    # What the saved post supplies when the form did not send a field. The form
-    # leaves a field out rather than sending it blank in one case that matters:
-    # the image picker lists the 300 newest images, so an older featured image
-    # has no radio button to be checked. A save leaves it alone, so this does.
-    FROM_SAVED_POST = %w[title slug content excerpt status post_type published_at featured_media_item_id].freeze
-
     # attributes is the form's post hash. saved_post is the post being edited,
     # or nil on the new-post page.
     def self.call(attributes:, author:, saved_post: nil) = new(attributes, author, saved_post).call
@@ -36,10 +30,13 @@ module Posts
     end
 
     private
+      # The saved post supplies a field that the form did not send. The browser
+      # leaves out one that is not there, such as the image of a post while the
+      # dialog has no radio button for it. A save leaves it alone, so this does.
       def columns
-        saved = @saved_post ? @saved_post.attributes.slice(*FROM_SAVED_POST) : {}
+        saved = @saved_post ? @saved_post.attributes.slice(*Post::FORM_COLUMNS) : {}
 
-        saved.merge(@attributes.slice(*FROM_SAVED_POST))
+        saved.merge(@attributes.slice(*Post::FORM_COLUMNS))
       end
 
       # Every link to the post is built from its slug, and post_path raises

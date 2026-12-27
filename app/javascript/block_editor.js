@@ -26,7 +26,7 @@
 
       fetch("/admin/media_items/upload", {
         method: "POST",
-        headers: { "X-CSRF-Token": csrfToken() },
+        headers: { "Accept": "application/json", "X-CSRF-Token": csrfToken() },
         body: body,
       })
         .then(function (response) {

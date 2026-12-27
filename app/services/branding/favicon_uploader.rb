@@ -15,7 +15,6 @@ module Branding
     MAX_BYTES = 512.kilobytes
     MAX_PIXELS = 1024
 
-    PNG_SIGNATURE = "\x89PNG\r\n\x1A\n".b.freeze
     EXTENSIONS = Favicon::CONTENT_TYPES.keys.freeze
 
     Result = Struct.new(:favicon, :errors, keyword_init: true) do
@@ -55,14 +54,18 @@ module Branding
         @file.respond_to?(:original_filename) && @file.respond_to?(:read) && @file.respond_to?(:size)
       end
 
-      # Reads what the file is, rather than what it says it is.
+      # Reads what the file is, rather than what it says it is. An SVG is still
+      # served under a sandbox CSP, which is the real defence against a script in it.
       def content_problem(extension, bytes)
-        extension == ".png" ? png_problem(bytes) : svg_problem(bytes)
+        png = extension == ".png"
+        unless KantanPress::ImageType.call(bytes) == Favicon::CONTENT_TYPES[extension]
+          return "that file is not #{png ? "a PNG" : "an SVG"}, whatever it is named"
+        end
+
+        png_size_problem(bytes) if png
       end
 
-      def png_problem(bytes)
-        return "that file is not a PNG, whatever it is named" unless bytes.start_with?(PNG_SIGNATURE)
-
+      def png_size_problem(bytes)
         width, height = png_dimensions(bytes)
         return "that PNG's size could not be read" if width.nil?
 
@@ -81,18 +84,6 @@ module Branding
         return nil if bytes.bytesize < 24 || bytes[12, 4] != "IHDR"
 
         bytes[16, 8].unpack("N2")
-      end
-
-      # Parsed rather than pattern-matched: an SVG is executable content, and
-      # "does it contain <svg" is satisfied by an HTML page that merely mentions
-      # one. It is still served under a sandbox CSP, which is the real defence.
-      def svg_problem(bytes)
-        document = Nokogiri::XML(bytes) { |config| config.nonet.strict }
-        return "that file is not an SVG, whatever it is named" if document.root&.name != "svg"
-
-        nil
-      rescue Nokogiri::XML::SyntaxError
-        "that file is not an SVG, whatever it is named"
       end
 
       # Written under a temporary name in the destination directory so the final

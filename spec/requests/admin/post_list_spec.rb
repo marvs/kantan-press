@@ -9,7 +9,7 @@ RSpec.describe "the admin's list of posts" do
   def row_of(post) = rows.find { |row| row.at_css("th a")["href"] == edit_admin_post_path(post) }
   def tabs = page.css(".tabs a").map { |tab| tab.text }
 
-  before { sign_in }
+  before { @user = sign_in }
 
   describe "the tabs" do
     before do
@@ -69,6 +69,17 @@ RSpec.describe "the admin's list of posts" do
       expect(row_of(post).css(".tag")).to be_empty
     end
 
+    it "says when the author has unsaved changes, and shows the saved post" do
+      live, draft, other = create(:post, title: "Live"), create(:post, :draft, title: "Draft"), create(:post, title: "Other")
+      [ live, draft ].each { |post| create(:post_autosave, user: @user, post: post, fields: { "title" => "Typed" }) }
+      create(:post_autosave, user: create(:user), post: other)
+
+      get admin_posts_path
+
+      expect([ live, draft, other ].map { |post| row_of(post).css(".tag").map(&:text) }).to eq([ [ "Unsaved changes" ], [ "Unsaved changes" ], [] ])
+      expect(titles).to contain_exactly("Live", "Draft", "Other")
+    end
+
     # An imported draft brings the date WordPress stored for it, but nobody has
     # published it.
     it "says a draft is not published yet, even with a date stored" do
@@ -115,6 +126,20 @@ RSpec.describe "the admin's list of posts" do
       expect(actions(draft).at_css("> form")["action"]).to eq(publish_admin_post_path(draft))
       expect(actions(draft).at_css("> form button").to_h).to include("aria-label" => "Publish Half done")
       expect(labels(menu(draft))).to eq([ "Edit post", "Delete post" ])
+    end
+
+    # Publish would take the text that was last saved, not the one last typed.
+    it "puts Edit post first on a draft with unsaved changes" do
+      draft = create(:post, :draft, title: "Half done")
+      create(:post_autosave, user: @user, post: draft)
+
+      get admin_posts_path
+
+      edit = actions(draft).at_css("> a")
+      expect(edit.text).to eq("Edit post")
+      expect(edit.to_h).to include("href" => edit_admin_post_path(draft), "aria-label" => "Edit post Half done")
+      expect(actions(draft).css("> form")).to be_empty
+      expect(labels(menu(draft))).to eq([ "Delete post" ])
     end
 
     # Publishing it only schedules it, so the button says that.
@@ -172,6 +197,17 @@ RSpec.describe "the admin's list of posts" do
         .to eq([ "Delete “One” and its 1 comment permanently?", "Delete “Three” and its 3 comments permanently?" ])
     end
 
+    it "names the unsaved changes in that question" do
+      one, two = create(:post, title: "One"), create(:post, title: "Two")
+      [ one, two ].each { |post| create(:post_autosave, user: @user, post: post) }
+      create_list(:comment, 2, post: two)
+
+      get admin_posts_path
+
+      expect([ one, two ].map { |post| menu(post).css("form").last["data-turbo-confirm"] })
+        .to eq([ "Delete “One” and its unsaved changes permanently?", "Delete “Two”, its unsaved changes, and its 2 comments permanently?" ])
+    end
+
     # A deleted post cannot be returned to with redirect_back: from the editor,
     # that would be the page of a post that is gone.
     it "comes back from a delete to the same tab, search and page" do
@@ -206,6 +242,31 @@ RSpec.describe "the admin's list of posts" do
 
       get admin_posts_path
       expect(response.body).not_to include("Post deleted.")
+    end
+
+    # The way in has two steps as well.
+    it "still says why it opened the editor on the second load that Turbo makes" do
+      draft = create(:post, :draft)
+      create(:post_autosave, user: @user, post: draft)
+
+      patch publish_admin_post_path(draft)
+      get edit_admin_post_path(draft), headers: { "X-Turbo-Request-Id" => "1", "Referer" => admin_posts_url }
+      get edit_admin_post_path(draft)
+      expect(response.body).to include("Save or discard them, then publish it.")
+
+      get edit_admin_post_path(draft)
+      expect(response.body).not_to include("Save or discard them")
+    end
+
+    it "says so once after a save in the editor, which stays where it is" do
+      post = create(:post)
+
+      patch admin_post_path(post), params: { post: { title: "Edited" } }
+      get edit_admin_post_path(post), headers: { "X-Turbo-Request-Id" => "1", "Referer" => edit_admin_post_url(post) }
+      expect(response.body).to include("Post saved.")
+
+      get edit_admin_post_path(post)
+      expect(response.body).not_to include("Post saved.")
     end
 
     it "says so once after a delete in the list" do
@@ -252,6 +313,23 @@ RSpec.describe "the admin's list of posts" do
         get admin_posts_path(params)
 
         expect(Nokogiri::HTML5(response.body).css(".drafts")).to be_empty, params.inspect
+      end
+    end
+
+    it "are also what was typed and not saved, with a way back to each" do
+      travel_to Time.utc(2026, 5, 20, 12) do
+        token = PostAutosave.new_token
+        live = create(:post, title: "Live", content: "<p>Saved.</p>", updated_at: 1.year.ago)
+        create(:post_autosave, user: @user, post: live, fields: { "content" => "<p>Three words more. And some.</p>" }, updated_at: 5.minutes.ago)
+        create(:post_autosave, user: @user, token: token, fields: { "excerpt" => "No title and no text yet." }, updated_at: 1.day.ago)
+
+        get admin_posts_path
+
+        expect(cards.map { |card| card.css("span").map(&:text) }).to eq([
+          [ "Live", "Three words more.", "5 words, autosaved 5 minutes ago" ],
+          [ "Untitled", "No text yet.", "0 words, autosaved yesterday" ]
+        ])
+        expect(cards.map { |card| card["href"] }).to eq([ edit_admin_post_path(live), new_admin_post_path(autosave: token) ])
       end
     end
 
@@ -365,9 +443,14 @@ RSpec.describe "the admin's list of posts" do
       stub_const("Admin::PostsController::PER_PAGE", 50)
       queries
       few = queries
-      5.times { create(:post, categories: [ create(:category) ], featured_media_item: create(:media_item, :stored)) }
+      5.times do
+        post = create(:post, categories: [ create(:category) ], featured_media_item: create(:media_item, :stored))
+        create(:post_autosave, user: @user, post: post, fields: { "category_ids" => [ create(:category).id.to_s ] })
+      end
 
-      expect(queries).to eq(few + 2) # topics and pictures: a query each, once there are any
+      # Topics, pictures and the posts with unsaved changes: a query each, once
+      # there are any.
+      expect(queries).to eq(few + 3)
     end
   end
 end

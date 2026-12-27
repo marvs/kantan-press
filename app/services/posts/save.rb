@@ -8,15 +8,21 @@ module Posts
     # attributes is the form's post hash, as Admin::PostParams permits it. True
     # when saved. When not, the database is as it was, and the post holds what
     # the author typed, with the reasons in its errors, for the form to show.
-    def self.call(post, attributes) = new(post, attributes).call
+    #
+    # autosaves are the PostAutosaves that this save makes useless: the author's
+    # own, of this post, that the page knows. The post has what was typed then, so
+    # they go in the same step. A query and not a row, because one can arrive in
+    # the meantime.
+    def self.call(post, attributes, autosaves = PostAutosave.none) = new(post, attributes, autosaves).call
 
-    def initialize(post, attributes)
+    def initialize(post, attributes, autosaves)
       @post = post
       @attributes = attributes.to_h.with_indifferent_access
+      @autosaves = autosaves
     end
 
     def call
-      problems = tag_problems
+      problems = tag_problems + image_problems
       image = store_image(problems) if problems.empty?
       saved = false
 
@@ -24,6 +30,8 @@ module Posts
         assign(image)
         saved = problems.empty? && set_tags_and_save
         raise ActiveRecord::Rollback unless saved
+
+        @autosaves.delete_all
       end
 
       problems.each { |problem| @post.errors.add(:base, problem) }
@@ -55,6 +63,15 @@ module Posts
         tags.to_a.select { |tag| tag.slug.blank? }.map do |tag|
           "The tag “#{tag.name}” needs at least one Latin letter or number. Its web address is made from them."
         end
+      end
+
+      # Someone deleted it in another tab, and this form still offered it. An
+      # upload takes its place anyway.
+      def image_problems
+        id = @attributes[:featured_media_item_id]
+        return [] if id.blank? || @attributes[:featured_image].present? || MediaItem.exists?(id: id)
+
+        [ "The featured image is not in the library any more. Choose another one." ]
       end
 
       # Outside the transaction, which holds SQLite's one write lock: this can

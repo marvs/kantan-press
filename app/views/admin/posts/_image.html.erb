@@ -1,6 +1,7 @@
-<%# The featured image: one from the library, or a new file. The form sends both
-    fields and a new file wins, so media_picker.js empties the file field when a
-    library image is chosen after it.
+<%# The featured image: one from the library, or a new file. media_picker.js
+    uploads the file at once, and it is then one from the library too. Until that
+    is done the file stays in its field, and the form sends both fields: a file
+    wins, so the script empties the field when a library image is chosen after it.
 
     Locals: form, post. %>
 <% image = post.featured_media_item %>
@@ -14,7 +15,7 @@
       <%= image ? media_waiting_text(image) : "No image" %>
     <% end %>
   </div>
-  <p class="hint" data-image-note hidden></p>
+  <p class="hint" role="status" data-image-note hidden></p>
 
   <div class="side-by-side">
     <button type="button" class="btn btn-secondary" data-image-choose aria-haspopup="dialog">Choose image</button>
@@ -51,4 +52,13 @@
 
     <p class="image-dialog__nothing" data-image-nothing hidden>No file names match.</p>
   </dialog>
+
+  <%# One more option for the dialog, which the script fills in after an upload. %>
+  <template data-image-option>
+    <label class="image-option">
+      <%= form.radio_button :featured_media_item_id, "", checked: false, id: nil %>
+      <img alt="">
+      <span class="image-option__name"></span>
+    </label>
+  </template>
 </section>

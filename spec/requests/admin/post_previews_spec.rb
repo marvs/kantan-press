@@ -110,12 +110,26 @@ RSpec.describe "Admin::PostPreviews" do
       expect(response.body).to include("POST TEMPLATE data:image/png;base64,#{[ png_bytes ].pack("m0")}")
     end
 
-    # Someone signed out while writing is sent to sign in, and from there back
-    # to this address with a GET. So is a click into the address bar and Enter.
+    # A click into the address bar and Enter asks for this address with a GET.
     it "sends a GET to the posts list, since there is nothing to show" do
       get admin_post_preview_path
 
       expect(response).to redirect_to(admin_posts_path)
+    end
+
+    # Any other button leads back to the page it is on. That page is the editor
+    # here, still open in its own tab, and a second one on the same post would
+    # be a trap.
+    it "leads to the posts list after a sign-in, not to a second editor" do
+      record = create(:post)
+      delete session_path
+
+      post admin_post_preview_path, params: { post: { title: "Mine", content: "x" } },
+                                    headers: { "Referer" => edit_admin_post_url(record) }
+      expect(response).to redirect_to(new_session_path)
+      sign_in
+
+      expect(response).to redirect_to(admin_posts_url)
     end
 
     # The page answers with the HTML it was sent, on this site's origin. If

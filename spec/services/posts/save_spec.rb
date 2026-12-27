@@ -23,6 +23,25 @@ RSpec.describe Posts::Save do
     expect(post.reload.tags.map(&:name)).to eq([ "Kamal" ])
   end
 
+  describe "the autosave of what was typed" do
+    let(:autosave) { create(:post_autosave, post: saved) }
+    let(:autosaves) { PostAutosave.where(id: autosave) }
+
+    it "goes with a save" do
+      others = create(:post_autosave, post: saved)
+
+      expect(described_class.call(saved, { title: "Edited" }, autosaves)).to be(true)
+      expect(PostAutosave.all).to eq([ others ])
+    end
+
+    it "stays when the save is refused" do
+      autosave
+
+      expect(described_class.call(saved, { title: "" }, autosaves)).to be(false)
+      expect(PostAutosave.all).to eq([ autosave ])
+    end
+  end
+
   # The field has all the tags of the post, so what is not in it goes.
   describe "the tags" do
     def names = in_database.tags.map(&:name)
@@ -80,6 +99,14 @@ RSpec.describe Posts::Save do
 
   describe "with no title" do
     include_examples "a refused save", /Title can't be blank/, ->(_) { { title: "" } }
+  end
+
+  # Deleted from the library in another tab, while this form still offers it.
+  describe "with an image that is not in the library any more" do
+    let(:deleted) { create(:media_item, :stored).tap(&:destroy!) }
+
+    include_examples "a refused save", /The featured image is not in the library any more\. Choose another one\./,
+                     ->(spec) { { featured_media_item_id: spec.deleted.id.to_s } }
   end
 
   describe "with an image of a type it does not take" do

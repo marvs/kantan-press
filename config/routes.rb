@@ -1,10 +1,9 @@
 Rails.application.routes.draw do
-  resource :session
+  resource :session, only: [ :show, :new, :create, :destroy ]
 
   # A short address for the sign-in page. A redirect rather than a second route
-  # to sessions#new, so the form keeps one address — a failed sign-in returns to
-  # /session/new anyway. Above the catch-all, so a post can no longer take the
-  # slug "login".
+  # to sessions#new, so the form keeps one address. Above the catch-all, so a
+  # post can no longer take the slug "login".
   get "login", to: redirect("/session/new")
 
   namespace :admin do
@@ -20,6 +19,10 @@ Rails.application.routes.draw do
     # The editor's Preview button. One address for a saved post (?post_id=) and
     # for a new one. show only redirects; see the controller.
     resource :post_preview, only: [ :show, :create ]
+
+    # What an author typed and did not save: for a saved post (?post_id=), or for
+    # a new one (?token=).
+    resource :post_autosave, only: [ :update, :destroy ]
 
     resources :media_items, only: [ :index, :show, :destroy ] do
       member { post :retry_fetch }

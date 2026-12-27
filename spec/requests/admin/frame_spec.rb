@@ -81,13 +81,21 @@ RSpec.describe "the admin's frame" do
       Nokogiri::HTML5(response.body).css("link[rel=stylesheet]").map { |link| link["href"][%r{/assets/([a-z]+)-}, 1] }
     end
 
-    # The admin's rules for buttons and fields once reached the sign-in page and
-    # the public ERB views, which then had to out-specify them.
+    # The admin's rules for buttons and fields once reached the public ERB views,
+    # which then had to out-specify them.
     it "keeps the admin's apart from the ones the public pages use" do
-      expect(sheets(admin_posts_path)).to eq(%w[fonts admin])
+      no_theme = Pathname.new(theme_tmpdir)
+      allow(Themes::Registry).to receive_messages(builtin_root: no_theme, uploaded_root: no_theme)
 
+      expect(sheets(admin_posts_path)).to eq(%w[fonts admin])
+      expect(sheets(root_path)).to eq(%w[fonts application])
+    end
+
+    # The way into the admin looks like the admin.
+    it "gives the sign-in page the admin's" do
       delete session_path
-      expect(sheets(new_session_path)).to eq(%w[fonts application])
+
+      expect(sheets(new_session_path)).to eq(%w[fonts admin])
     end
   end
 end

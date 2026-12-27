@@ -31,9 +31,9 @@ in `comments/_form.html.erb` is the worked example, and
   the ERB views.** Turbo 8 fetches a link's page on hover, and the click no
   longer uses it. The Reply link in `posts/show.html.erb`.
 - **A rule in `application.css` must out-specify the plain control rules at its end**
-  (`button`, `input[type=submit]`, `input[type=text]`, `textarea`), which the sign-in page
-  uses too. Prefix it with the section's class (`.comments .comment-form__submit`). The
-  admin's rules are in `admin.css`, which no public page loads.
+  (`button`, `input[type=submit]`, `input[type=text]`, `textarea`). Prefix it with the
+  section's class (`.comments .comment-form__submit`). The admin and the sign-in page have
+  `admin.css`, which no public page loads.
 - **The suite has no system specs, so no spec runs a script.** Request specs
   cover the markup. Check the behaviour in headless Chrome, against a copy of the
   development database and with the Turnstile test keys. To see the ERB views,

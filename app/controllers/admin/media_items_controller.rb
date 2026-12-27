@@ -17,8 +17,9 @@ module Admin
       @media_item = MediaItem.find(params[:id])
     end
 
-    # Called by the block editor's image block. Returns the shape Gutenberg's
-    # media upload contract expects, so the block renders immediately.
+    # Called by the block editor's image block, and for the featured image. Returns
+    # the shape Gutenberg's media upload contract expects, so the block renders
+    # immediately. The file name is for the dialog of the featured image.
     def upload
       media_item = MediaUploader.new.call(params[:file])
 
@@ -29,6 +30,7 @@ module Admin
         alt: media_item.alt_text.to_s,
         caption: "",
         title: media_item.title.to_s,
+        filename: media_item.filename,
         mime: media_item.content_type,
         type: media_item.content_type.to_s.split("/").first,
         subtype: media_item.content_type.to_s.split("/").last
@@ -36,7 +38,7 @@ module Admin
     rescue MediaUploader::Error => e
       render json: { error: e.message }, status: :unprocessable_content
     rescue ObjectStore::UploadError => e
-      render json: { error: e.message }, status: :bad_gateway
+      render json: { error: as_sentence(e.message) }, status: :bad_gateway
     end
 
     def destroy

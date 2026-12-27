@@ -6,7 +6,6 @@
   --bg-soft: #f7f8fa;
   --accent: #1d4ed8;
   --danger: #b42318;
-  --ok: #067647;
   --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -26,16 +25,14 @@ a { color: var(--accent); }
 
 /* ---------------------------------------------------------------- public */
 
-/* The pages the app renders itself: sign-in, the password screens, and the
-   views that stand in when a theme raises.
-   
-   The fonts, the type sizes, the reading column and the accent from here to the
-   auth block are a deliberate duplicate of the shipped Independent theme, so
-   these pages read as the same site as the themed home page. Its band, panels
-   and lists are left out: this is the plain version. None of it can be shared:
-   the theme is Liquid served from its own asset route, and the login form must
-   never render through third-party template code. The admin loads none of this:
-   its stylesheet is admin.css. */
+/* The views that stand in when a theme raises.
+
+   The fonts, the type sizes, the reading column and the accent are a deliberate
+   duplicate of the shipped Independent theme, so these pages read as the same
+   site as the themed home page. Its band, panels and lists are left out: this
+   is the plain version. None of it can be shared: the theme is Liquid served
+   from its own asset route. The admin and the sign-in page load none of this:
+   their stylesheet is admin.css. */
 
 body.site {
   --ink: #383838;
@@ -550,82 +547,6 @@ html:has(.comment-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .site-search input[type=search] { flex: 1; min-width: 0; }
 .site-search input[type=submit] { flex: none; }
 
-/* ------------------------------------------------------------------- auth */
-
-/* Sign-in, password reset and password update. A single column narrower than
-   the reading measure, because a form of two fields reads worse the wider it
-   gets. */
-.auth-card {
-  max-width: 24rem;
-  margin: 1.5rem auto 0;
-}
-
-/* Sized off the masthead's scale rather than the body's, so the two headings
-   belong to the same page. The bottom margin is the gap to the first field,
-   which nothing else supplies now that the card is a heading and a form. */
-.auth-card__title {
-  margin: 0 0 1.9rem;
-  font-size: 1.9rem;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  color: var(--ink-strong);
-}
-
-.auth-form .field { margin-bottom: 1rem; }
-
-.auth-form .field label {
-  display: block;
-  margin-bottom: 0.35rem;
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.auth-form input[type=email],
-.auth-form input[type=password] {
-  width: 100%;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  font: inherit;
-  font-size: 0.95rem;
-  background: var(--bg);
-  color: var(--ink);
-}
-
-.auth-form input[type=email]:focus,
-.auth-form input[type=password]:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(87, 173, 104, 0.16);
-}
-
-/* Full width: on a two-field form the button is the only thing left to do. */
-.auth-form__submit {
-  width: 100%;
-  margin-top: 0.4rem;
-  padding: 0.65rem 1rem;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  background: var(--accent);
-  color: #fff;
-  font: inherit;
-  font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.auth-form__submit:hover { filter: brightness(0.94); }
-
-/* The layout renders flash above the page; on these pages it is the reason the
-   reader is looking, so give it the card's measure and some air. */
-body.site .flash {
-  max-width: 24rem;
-  margin: 0 auto 1.5rem;
-  border-radius: 4px;
-  text-align: center;
-}
-
 .visually-hidden {
   position: absolute !important;
   width: 1px; height: 1px;
@@ -639,7 +560,7 @@ body.site .flash {
 
 /* The plain field and button every page above starts from. The search field and
    its button have nothing more. */
-input[type=text], input[type=search], input[type=email], input[type=password], textarea {
+input[type=text], input[type=search], textarea {
   width: 100%;
   padding: 0.5rem 0.65rem;
   border: 1px solid #c8ccd3;
@@ -663,7 +584,3 @@ button, input[type=submit] {
   cursor: pointer;
   text-decoration: none;
 }
-
-.flash { padding: 0.7rem 1.25rem; font-size: 0.88rem; }
-.flash-notice { background: #ddf3e4; color: var(--ok); }
-.flash-alert { background: #fee4e2; color: var(--danger); }

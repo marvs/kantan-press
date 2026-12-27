@@ -3,6 +3,8 @@
     nothing there, so .table__blank hides them.
 
     Locals: post. %>
+<% unsaved = @unsaved.include?(post.id) %>
+<% edit_first = post.draft? && unsaved %>
 <tr>
   <th scope="row" class="cell-main">
     <span class="post-cell">
@@ -14,6 +16,7 @@
       <span class="post-cell__text">
         <%= link_to post.title, edit_admin_post_path(post), class: "row-title" %>
         <% if post.type_page? %><span class="tag">Page</span><% end %>
+        <% if unsaved %><span class="tag tag-unsaved">Unsaved changes</span><% end %>
         <span class="post-cell__slug">/<%= post.slug %></span>
       </span>
     </span>
@@ -42,6 +45,9 @@
       <% if post.live? %>
         <%= link_to "View", post_path(post.slug), class: "btn btn-quiet", target: "_blank", rel: "noopener",
               aria: { label: "View #{post.title}" } %>
+      <% elsif edit_first %>
+        <%# Publish would take the text that was last saved. %>
+        <%= link_to "Edit post", edit_admin_post_path(post), class: "btn btn-secondary", aria: { label: "Edit post #{post.title}" } %>
       <% elsif post.draft? %>
         <% verb = post.published_at&.future? ? "Schedule" : "Publish" %>
         <%= button_to verb, publish_admin_post_path(post), method: :patch, class: "btn btn-secondary",
@@ -54,13 +60,13 @@
               aria-label="More actions for <%= post.title %>"><%= admin_icon :more %></button>
 
       <div class="menu" id="post-menu-<%= post.id %>" popover>
-        <%= link_to "Edit post", edit_admin_post_path(post) %>
+        <%= link_to "Edit post", edit_admin_post_path(post) unless edit_first %>
         <% if post.published? %>
           <%= button_to "Unpublish", unpublish_admin_post_path(post), method: :patch %>
         <% end %>
         <%# The filter and the page go along, so the delete can come back to them. %>
         <%= button_to "Delete post", admin_post_path(post, page_params.merge(status: @status, q: @query)), method: :delete,
-              class: "is-danger", form: { data: { turbo_confirm: delete_post_confirm(post, comments: @comment_counts.fetch(post.id, 0)) } } %>
+              class: "is-danger", form: { data: { turbo_confirm: delete_post_confirm(post, comments: @comment_counts.fetch(post.id, 0), unsaved: unsaved) } } %>
       </div>
     </div>
   </td>

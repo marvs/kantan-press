@@ -6,7 +6,7 @@ RSpec.describe "the post editor" do
   let(:page) { Nokogiri::HTML5(response.body) }
   let(:post_form) { page.at_css("#post_content").ancestors("form").first }
 
-  before { sign_in }
+  before { @user = sign_in }
 
   describe "the bar" do
     let(:bar) { page.at_css(".editor-bar") }
@@ -26,10 +26,11 @@ RSpec.describe "the post editor" do
       end
     end
 
-    it "says that a new post is not saved yet" do
+    # Not "Not saved yet": "Autosaved 10:42" can stand right under it.
+    it "says that a new post is new" do
       get new_admin_post_path
 
-      expect(status).to eq("Not saved yet")
+      expect(status).to eq("New post")
       expect(view_link).to be_nil
     end
 
@@ -65,6 +66,174 @@ RSpec.describe "the post editor" do
       get edit_admin_post_path(create(:post))
       expect(response.body).to include(">Edit post</h1>")
     end
+  end
+
+  # What post_autosave.js reads from the page, and where it writes.
+  describe "what the page tells the autosave script" do
+    it "is where to send it, and which version of the post it starts from" do
+      post = create(:post)
+
+      get edit_admin_post_path(post)
+
+      expect(post_form["data-autosave-url"]).to eq(admin_post_autosave_path(post_id: post.id, based_on: post.updated_at.iso8601(6)))
+      expect(post_form.to_h).to include("data-autosave-kept" => "[]", "data-autosave-live" => "true")
+      expect(post_form["data-autosave-address"]).to be_nil
+      expect(page.at_css("[data-autosave-note]").text).to eq("")
+      expect(page.at_css("[data-autosave-alert][role=alert]").text).to eq("")
+    end
+
+    it "is the address that brings a new post back, too" do
+      get new_admin_post_path
+
+      token = page.at_css("[name=autosave]")["value"]
+      expect(post_form.to_h).to include("data-autosave-url" => admin_post_autosave_path(token: token),
+                                        "data-autosave-address" => new_admin_post_path(autosave: token))
+      expect(post_form["data-autosave-live"]).to be_nil
+    end
+
+    # The next one takes the place of this one, so it has to have them as well.
+    it "is what the page opened with that was not saved" do
+      post = create(:post, :draft)
+      autosave = create(:post_autosave, user: @user, post: post, based_on: 1.hour.ago, fields: { "title" => "Typed", "category_ids" => [ "" ] })
+
+      get edit_admin_post_path(post)
+
+      expect(JSON.parse(post_form["data-autosave-kept"])).to eq(%w[title category_ids])
+      expect(post_form["data-autosave-url"]).to include({ based_on: autosave.based_on.iso8601(6) }.to_query)
+      # Which one it was: a newer one, from another tab, has another time.
+      expect(post_form["data-autosave-url"]).to include({ seen: autosave.updated_at.iso8601(6) }.to_query)
+      expect(post_form.at_css("[name=seen]")["value"]).to eq(autosave.updated_at.iso8601(6))
+      expect(post_form["data-autosave-live"]).to be_nil
+    end
+
+    it "is what was just typed after a refused save" do
+      post = create(:post)
+
+      patch admin_post_path(post), params: { post: { title: "", excerpt: "Typed" } }
+
+      expect(JSON.parse(post_form["data-autosave-kept"])).to eq(%w[title excerpt])
+    end
+
+    # The script writes there which page this is. A save and a discard from it
+    # take only an autosave away that it has seen.
+    it "has a place for the name of the page in each form that needs it" do
+      post = create(:post)
+      create(:post_autosave, user: @user, post: post)
+
+      get edit_admin_post_path(post)
+
+      expect(page.css("[name=page_token]").map { |field| field.ancestors("form").first["id"] || "post form" }).to eq([ "post form", "discard-autosave" ])
+      expect(page.css("[name=page_token]").map { |field| field["value"].to_s }).to eq([ "", "" ])
+    end
+
+    # Firefox fills in a form again when the page is loaded anew. After a save in
+    # another tab that is the older text, and it would pass for a new change.
+    it "is what the server says, not what the browser had there before" do
+      get edit_admin_post_path(create(:post))
+
+      expect(post_form["autocomplete"]).to eq("off")
+    end
+
+    # The block editor's bundle is large. What is typed in the title while it
+    # loads has to be kept as well.
+    it "comes with a script that does not wait for the block editor" do
+      get new_admin_post_path
+
+      scripts = page.css("script[defer]").map { |script| script["src"][%r{/assets/([a-z_-]+?)-\h+\.js}, 1] }
+      expect(scripts).to include("post_autosave")
+      expect(scripts.index("post_autosave")).to be < scripts.index("react")
+    end
+  end
+
+  describe "the line about unsaved changes" do
+    let(:line) { page.at_css(".unsaved") }
+    let(:button) { line.at_css("button") }
+    let(:discard) { page.at_css("form##{button["form"]}") }
+
+    def keep(**attributes) = create(:post_autosave, user: @user, updated_at: 5.minutes.ago, **attributes)
+
+    it "says that the editor opened with them, and offers the saved post" do
+      post = create(:post, :draft, title: "Half <b>an</b> idea")
+      keep(post: post, fields: { "title" => "Typed" })
+
+      get edit_admin_post_path(post)
+
+      expect(line.at_css("span").text.squish).to eq("Unsaved changes, autosaved 5 minutes ago.")
+      expect(button.text).to eq("Discard changes")
+      expect(discard["action"]).to eq(admin_post_autosave_path(post_id: post.id, seen: PostAutosave.sole.updated_at.iso8601(6)))
+      expect(discard.at_css("[name=_method]")["value"]).to eq("delete")
+      expect(discard["data-turbo-confirm"]).to eq("Discard the unsaved changes to “Half <b>an</b> idea”? You cannot undo this.")
+      # HTML has no form inside a form: the button's own is somewhere else.
+      expect(discard.ancestors("form")).to be_empty
+    end
+
+    it "says when readers see them" do
+      post = create(:post)
+      keep(post: post)
+
+      get edit_admin_post_path(post)
+
+      expect(line.at_css("span").text.squish).to eq("Unsaved changes, autosaved 5 minutes ago. Readers see them after you save the post.")
+    end
+
+    it "warns when the post was saved elsewhere since" do
+      post = create(:post, :draft)
+      keep(post: post, based_on: 1.day.ago)
+
+      get edit_admin_post_path(post)
+
+      expect(line.at_css("span").text.squish).to eq("Unsaved changes, autosaved 5 minutes ago. The post has changed since you started them.")
+    end
+
+    it "says that a new post is not created yet" do
+      token = PostAutosave.new_token
+      keep(token: token)
+
+      get new_admin_post_path(autosave: token)
+
+      expect(line.at_css("span").text.squish).to eq("This post is not created yet. It was autosaved 5 minutes ago.")
+      expect(button.text).to eq("Discard post")
+      expect(discard["action"]).to eq(admin_post_autosave_path(token: token, seen: PostAutosave.sole.updated_at.iso8601(6)))
+      expect(discard["data-turbo-confirm"]).to eq("Discard this post? You cannot undo this.")
+    end
+
+    # The bar has the time of the next autosave. This older one would disagree.
+    it "marks the time, for the script to take out" do
+      post = create(:post)
+      token = PostAutosave.new_token
+      keep(post: post)
+      keep(token: token)
+
+      get edit_admin_post_path(post)
+      line.at_css("[data-autosave-age]").remove
+      expect(line.at_css("span").text.squish).to eq("Unsaved changes. Readers see them after you save the post.")
+
+      get new_admin_post_path(autosave: token)
+      new_line = Nokogiri::HTML5(response.body).at_css(".unsaved")
+      new_line.at_css("[data-autosave-age]").remove
+      expect(new_line.at_css("span").text.squish).to eq("This post is not created yet.")
+    end
+
+    it "is not there without any, nor over the reasons of a refused save" do
+      post = create(:post)
+      get edit_admin_post_path(post)
+      expect(page.css(".unsaved button, #discard-autosave")).to be_empty
+
+      patch admin_post_path(post), params: { post: { title: "" } }
+      refused = Nokogiri::HTML5(response.body)
+      expect(refused.css(".errors").size).to eq(1)
+      expect(refused.css(".unsaved button, #discard-autosave")).to be_empty
+    end
+  end
+
+  # The tab says which post this is, also while its title is empty.
+  it "keeps a name in the browser's tab when the title was taken away" do
+    post = create(:post)
+    create(:post_autosave, user: @user, post: post, fields: { "title" => "" })
+
+    get edit_admin_post_path(post)
+
+    expect(page.title).to eq("Edit post · Kantan Press")
   end
 
   describe "the title" do
@@ -227,6 +396,16 @@ RSpec.describe "the post editor" do
       expect(checked).to eq([ own.id.to_s ])
     end
 
+    # media_picker.js fills it in for a file that it has just uploaded.
+    it "has an empty option ready for one more image" do
+      get new_admin_post_path
+
+      option = page.at_css("template[data-image-option] label.image-option")
+      expect(option.at_css("input[type=radio]").to_h).to include("name" => "post[featured_media_item_id]", "value" => "")
+      expect(option.css("img, .image-option__name").size).to eq(2)
+      expect(option.text.strip).to eq("")
+    end
+
     it "is uploaded with a button that a keyboard reaches" do
       get new_admin_post_path
 
@@ -251,5 +430,14 @@ RSpec.describe "the post editor" do
     get edit_admin_post_path(post)
 
     expect(page.at_css("form#delete-post")["data-turbo-confirm"]).to eq("Delete “Tadaima” and its 2 comments permanently?")
+  end
+
+  it "names the unsaved changes in that question" do
+    post = create(:post, title: "Tadaima")
+    create(:post_autosave, user: @user, post: post)
+
+    get edit_admin_post_path(post)
+
+    expect(page.at_css("form#delete-post")["data-turbo-confirm"]).to eq("Delete “Tadaima” and its unsaved changes permanently?")
   end
 end

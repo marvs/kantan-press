@@ -7,6 +7,14 @@ module Admin
     helper_method :page_params, :as_sentence
 
     private
+      # A script that is sent to the sign-in page gets that page as its answer,
+      # and "200 OK" with it.
+      def request_authentication
+        return super unless request.format.json?
+
+        render json: { error: "You are signed out. Sign in again in another tab, then try again." }, status: :unauthorized
+      end
+
       # A service words an error as Rails does, with no capital and no full stop.
       # Where it stands alone, it is a sentence. It can start with the name of a
       # file or a setting, which keeps its case: Templates/index.liquid is another

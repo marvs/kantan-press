@@ -1,8 +1,8 @@
 require "zlib"
 
-# Real image bytes for the favicon specs.
+# Real image bytes for the favicon and the upload specs.
 #
-# The uploader validates by reading the file's own header rather than trusting
+# Both uploaders validate by reading the file's own header rather than trusting
 # the extension or the browser's content type, so the fixtures have to be
 # genuine files — a stub of the right length would pass nothing worth passing.
 # A PNG is small enough to assemble here, which also means the dimension cap
@@ -37,6 +37,18 @@ module FaviconFixtures
   end
 
   def jpeg_bytes = "\xFF\xD8\xFF\xE0".b + ("\x00" * 128)
+
+  # One pixel each, as an image program writes them.
+  def gif_bytes = "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7".unpack1("m")
+  def webp_bytes = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA".unpack1("m")
+
+  # The first box of an AVIF, which is all that tells it from other files of the
+  # same family: its size, "ftyp", then the brands, with a version after the first.
+  def avif_bytes(brands: %w[avif avif mif1 miaf MA1B])
+    names = [ brands.first, "\x00" * 4, *brands.drop(1) ].join.b
+
+    [ names.bytesize + 8 ].pack("N") + "ftyp".b + names + "\x00\x00\x00\xF2meta".b
+  end
 
   # An uploaded file as the controller and the uploader see one.
   def uploaded(filename, bytes, type: nil)

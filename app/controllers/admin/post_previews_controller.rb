@@ -13,8 +13,8 @@ module Admin
     # For the ERB views, which show when a theme fails. A theme brings its own.
     layout "application"
 
-    # Where a sign-in lands when the session ended while someone was writing:
-    # the way back to a page is a GET. The editor is still open in its own tab.
+    # Someone went into the address bar of the preview and pressed Enter. There
+    # is nothing to show without the form.
     def show = redirect_to(admin_posts_path)
 
     def create
@@ -22,5 +22,10 @@ module Admin
 
       render_preview Posts::BuildPreview.call(attributes: post_params, author: Current.user, saved_post: saved_post)
     end
+
+    private
+      # Not the page with the button, as elsewhere: that is the editor, still
+      # open in its own tab.
+      def address_to_return_to = admin_posts_url
   end
 end

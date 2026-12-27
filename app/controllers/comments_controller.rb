@@ -23,8 +23,8 @@ class CommentsController < ApplicationController
                                     turnstile_token: params["cf-turnstile-response"])
 
     if comment.persisted?
-      # A flash key of its own: the form shows it, under any theme. The ERB
-      # layout shows :notice, and the reader should see the message once.
+      # A flash key of its own: the form shows it, under any theme, and no page
+      # of the admin can show it by mistake.
       # The anchor is the new comment, or the banner when the comment is held:
       # #respond may have no box to scroll to (see comments/_form).
       redirect_to post_path(post.slug, anchor: comment.approved? ? "comment-#{comment.id}" : "comment-notice"),

@@ -7,17 +7,17 @@
   <%= link_to new_admin_post_path, class: "btn" do %><%= admin_icon :plus %>New post<% end %>
 </header>
 
-<% if @drafts.any? %>
+<% if @unfinished.any? %>
   <section class="drafts" aria-labelledby="drafts">
     <h2 id="drafts">Continue writing</h2>
 
     <div class="drafts__grid">
-      <% @drafts.each do |post| %>
-        <% text = KantanPress::PlainText.call(post.content) %>
-        <%= link_to edit_admin_post_path(post), class: "draft" do %>
-          <span class="draft__title"><%= post.title %></span>
+      <% @unfinished.each do |item| %>
+        <% text = KantanPress::PlainText.call(item.post.content) %>
+        <%= link_to item.created? ? edit_admin_post_path(item.post) : new_admin_post_path(autosave: item.autosave.token), class: "draft" do %>
+          <span class="draft__title"><%= item.post.title.presence || "Untitled" %></span>
           <span class="draft__text"><%= first_sentence(text) %></span>
-          <span class="draft__note"><%= pluralize(text.split.size, "word") %>, edited <%= friendly_time(post.updated_at) %></span>
+          <span class="draft__note"><%= pluralize(number_with_delimiter(text.split.size), "word") %>, <%= item.autosave ? "autosaved" : "edited" %> <%= friendly_time(item.edited_at) %></span>
         <% end %>
       <% end %>
     </div>

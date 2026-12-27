@@ -30,8 +30,15 @@ module Authentication
     end
 
     def request_authentication
-      session[:return_to_after_authenticating] = request.url
+      session[:return_to_after_authenticating] = address_to_return_to
       redirect_to new_session_path
+    end
+
+    # Has to be an address that a browser can open. The address of a button,
+    # such as Publish, is not one: it takes a PATCH. The page with that button
+    # is. url_from lets no other site in.
+    def address_to_return_to
+      request.get? || request.head? ? request.url : url_from(request.referer)
     end
 
     # The admin, not the public home page: everyone with an account here is an

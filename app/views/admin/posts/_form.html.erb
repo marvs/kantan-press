@@ -7,18 +7,38 @@
     screen, it would cover an empty title. %>
 <% refused = post.errors.any? && !post.errors.include?(:title) %>
 <% closed = cookies[:post_settings] == "closed" && !refused %>
+<%# The page opened with what was typed before and not saved. After a refused save
+    it shows that too, but then the reasons stand here. %>
+<% unsaved = @autosave if post.errors.none? %>
+<%# Which autosave belongs to this page: of a post, with the version that the text
+    on the page started from, or of a new post. seen is the time of the one that
+    the page opened with: see PostAutosave.known_to. %>
+<% autosave_key = saved ? { post_id: post.id, based_on: (@autosave&.based_on || saved.updated_at).iso8601(6) } : { token: @autosave_key[:token] } %>
+<% autosave_key[:seen] = @autosave.updated_at.iso8601(6) if @autosave %>
 
 <%# The session-wide token, the same one the layout's csrf-token meta tag has.
     Rails' default is a token tied to this form's own address, and the Preview
-    button sends the form to a second one. %>
-<%= form_with model: [ :admin, post ], authenticity_token: form_authenticity_token,
+    button sends the form to a second one.
+
+    autocomplete: Firefox fills in a form again when the page is loaded anew, with
+    the text that stood there. After a save in another tab that text is old. %>
+<%= form_with model: [ :admin, post ], authenticity_token: form_authenticity_token, html: { autocomplete: "off" },
       class: class_names("post-form", "is-settings-closed": closed, "is-settings-over": refused),
-      data: { post_form: true } do |form| %>
+      data: { post_form: true, autosave_unkept: @unkept, **autosave_data(autosave_key, saved, @autosave) } do |form| %>
+  <%# A save takes the autosave away, and a refused one keeps what was typed. So
+      the form says the same. The script writes the page token. %>
+  <%= saved ? hidden_field_tag(:based_on, autosave_key[:based_on]) : hidden_field_tag(:autosave, autosave_key[:token]) %>
+  <%= hidden_field_tag :seen, autosave_key[:seen] %>
+  <%= hidden_field_tag :page_token, nil, id: nil %>
+
   <div class="editor-bar">
     <div class="editor-bar__about">
       <%= link_to admin_posts_path, class: "btn btn-quiet editor-bar__back" do %><%= admin_icon :back %>Posts<% end %>
       <h1 class="visually-hidden"><%= heading %></h1>
-      <%= editor_status(saved) %>
+      <div class="editor-bar__state">
+        <%= editor_status(saved) %>
+        <span class="editor-bar__note" data-autosave-note></span>
+      </div>
       <% if saved&.live? %>
         <%= link_to "View", post_path(saved.slug), class: "btn btn-quiet editor-bar__view", target: "_blank", rel: "noopener" %>
       <% end %>
@@ -40,13 +60,23 @@
     </div>
   </div>
 
+  <%# Empty until an autosave fails. It stays in view then, under the bar. %>
+  <p class="autosave-alert" role="alert" data-autosave-alert></p>
+
+  <% if unsaved %>
+    <p class="unsaved" data-unsaved>
+      <span><%= unsaved_changes_note(unsaved, saved) %></span>
+      <%= button_tag saved ? "Discard changes" : "Discard post", type: "submit", form: "discard-autosave", class: "text-button" %>
+    </p>
+  <% end %>
+
   <% if post.errors.any? %>
     <%= render "admin/shared/errors", title: "#{pluralize(post.errors.count, "problem")} stopped this from saving:",
           messages: post.errors.full_messages %>
   <% end %>
 
   <div class="post-form__body">
-    <section class="writing" aria-label="Content">
+    <section class="writing" aria-label="Content" data-post-text>
       <button type="button" class="btn btn-quiet writing__source" data-toggle-source>Edit as source</button>
 
       <div class="writing__title">
@@ -72,6 +102,13 @@
     and a Save made before Turbo had loaded deleted it. %>
 <% if saved %>
   <%= form_with url: admin_post_path(post), method: :delete, id: "delete-post",
-        data: { turbo_confirm: delete_post_confirm(saved, comments: post.comments.count) } do %>
+        data: { turbo_confirm: delete_post_confirm(saved, comments: post.comments.count, unsaved: @autosave.present?) } do %>
+  <% end %>
+<% end %>
+<% if unsaved %>
+  <% question = saved ? "Discard the unsaved changes to “#{saved.title}”?" : "Discard this post?" %>
+  <%= form_with url: admin_post_autosave_path(autosave_key.except(:based_on)), method: :delete, id: "discard-autosave",
+        data: { turbo_confirm: "#{question} You cannot undo this." } do %>
+    <%= hidden_field_tag :page_token, nil, id: nil %>
   <% end %>
 <% end %>

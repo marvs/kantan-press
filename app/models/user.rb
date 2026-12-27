@@ -1,6 +1,8 @@
 class User < ApplicationRecord
   has_secure_password
   has_many :sessions, dependent: :destroy
+  # class_name, because Rails makes "autosafe" of the singular.
+  has_many :post_autosaves, class_name: "PostAutosave", dependent: :delete_all
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
 

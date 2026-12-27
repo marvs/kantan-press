@@ -1,6 +1,9 @@
 class Post < ApplicationRecord
   include Sluggable
 
+  # The columns that have a field in the editor.
+  FORM_COLUMNS = %w[title slug content excerpt status post_type published_at featured_media_item_id].freeze
+
   belongs_to :author, class_name: "User", optional: true
   belongs_to :featured_media_item, class_name: "MediaItem", optional: true
 
@@ -9,6 +12,7 @@ class Post < ApplicationRecord
   has_many :post_tags, dependent: :destroy
   has_many :tags, through: :post_tags
   has_many :comments, dependent: :destroy
+  has_many :autosaves, class_name: "PostAutosave", dependent: :delete_all
 
   enum :status, { draft: "draft", published: "published" }, validate: true
   enum :post_type, { post: "post", page: "page" }, prefix: :type, validate: true

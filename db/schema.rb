@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_154147) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_164200) do
   create_table "categories", force: :cascade do |t|
     t.string "name", null: false
     t.string "slug", null: false
@@ -77,6 +77,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_154147) do
     t.index ["key"], name: "index_media_items_on_key", unique: true
     t.index ["status"], name: "index_media_items_on_status"
     t.index ["wp_attachment_id"], name: "index_media_items_on_wp_attachment_id", unique: true, where: "wp_attachment_id IS NOT NULL"
+  end
+
+  create_table "post_autosaves", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "post_id"
+    t.string "token"
+    t.json "fields", default: {}, null: false
+    t.datetime "based_on"
+    t.string "page_token"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id", "user_id"], name: "index_post_autosaves_on_post_id_and_user_id", unique: true
+    t.index ["user_id", "token"], name: "index_post_autosaves_on_user_id_and_token", unique: true
+    t.check_constraint "(post_id IS NULL) <> (token IS NULL)", name: "post_autosaves_post_or_token"
   end
 
   create_table "post_categories", force: :cascade do |t|
@@ -179,6 +193,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_154147) do
   add_foreign_key "categories", "categories", column: "parent_id"
   add_foreign_key "comments", "comments", column: "parent_id"
   add_foreign_key "comments", "posts"
+  add_foreign_key "post_autosaves", "posts"
+  add_foreign_key "post_autosaves", "users"
   add_foreign_key "post_categories", "categories"
   add_foreign_key "post_categories", "posts"
   add_foreign_key "post_tags", "posts"

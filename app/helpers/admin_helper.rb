@@ -72,16 +72,39 @@ module AdminHelper
   end
 
   # The line in the editor's bar. saved is Post#as_saved, or nil for a post that
-  # has not been saved yet.
+  # is not created yet.
   def editor_status(saved)
-    return status_dot("draft", "Not saved yet") unless saved
+    return status_dot("draft", "New post") unless saved
 
     date = l(saved.published_at.to_date, format: :long) if saved.published_at
     case post_state(saved)
-    when "published" then status_dot("published", "Published #{date}")
+    when "published"
+      status_dot("published", tag.span(safe_join([ "Published ", tag.span(date, class: "editor-bar__date") ])))
     when "scheduled" then status_dot("scheduled", "Scheduled for #{date}")
     else status_dot("draft")
     end
+  end
+
+  # The line above the text when the editor opens with a PostAutosave. saved is
+  # as in editor_status. post_autosave.js takes the time out with the next
+  # autosave, because the bar has the time of that one.
+  def unsaved_changes_note(autosave, saved)
+    at = friendly_time(autosave.updated_at)
+    age = ->(text) { tag.span(text, data: { autosave_age: true }) }
+    return safe_join([ "This post is not created yet.", age.(" It was autosaved #{at}.") ]) unless saved
+
+    safe_join([ "Unsaved changes", age.(", autosaved #{at}"), ".",
+                (" Readers see them after you save the post." if saved.live?),
+                (" The post has changed since you started them." if autosave.outdated?) ].compact)
+  end
+
+  # What the form tells post_autosave.js. key is what the autosave is for, as
+  # Admin::PostAutosavesController reads it. The script sends what is typed to
+  # that address, with the fields that the page opened with, unsaved. For a new
+  # post it puts the token in the page's own address, so a reload finds it.
+  def autosave_data(key, saved, autosave)
+    { autosave_url: admin_post_autosave_path(key), autosave_kept: autosave&.fields.to_h.keys.to_json,
+      autosave_live: (true if saved&.live?), autosave_address: (new_admin_post_path(autosave: key[:token]) if key[:token]) }.compact
   end
 
   # What stands where the picture will be, for a file the import has not fetched.
@@ -113,12 +136,12 @@ module AdminHelper
     own.nil? || !own.stored? || newest.include?(own) ? newest : [ own, *newest ]
   end
 
-  # The same question in the list and in the editor. The comments are deleted
-  # with the post, so it counts them.
-  def delete_post_confirm(post, comments:)
-    with_comments = " and its #{pluralize(comments, "comment")}" if comments.positive?
+  # The same question in the list and in the editor. It names what is deleted
+  # with the post. unsaved: whether the author has a PostAutosave of it.
+  def delete_post_confirm(post, comments:, unsaved:)
+    all = [ "“#{post.title}”", ("its unsaved changes" if unsaved), ("its #{pluralize(comments, "comment")}" if comments.positive?) ]
 
-    "Delete “#{post.title}”#{with_comments} permanently?"
+    "Delete #{all.compact.to_sentence} permanently?"
   end
 
   # The line under a theme's name.

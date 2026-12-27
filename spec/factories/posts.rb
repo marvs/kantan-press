@@ -46,6 +46,12 @@ FactoryBot.define do
     end
   end
 
+  # For a post, or with a token for one that is not created yet.
+  factory :post_autosave do
+    user
+    fields { { "title" => "Typed" } }
+  end
+
   factory :comment do
     post
     author_name { "Reader" }
