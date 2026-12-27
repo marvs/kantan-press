@@ -6,124 +6,174 @@ RSpec.describe "Admin::Comments" do
   before { sign_in }
 
   def comment(parent: nil, **attributes) = create(:comment, post: post_record, parent: parent, **attributes)
+  def page = Nokogiri::HTML5(response.body)
+  def rows = page.css("main article")
+  def buttons(row) = row.css("button").map(&:text)
 
-  describe "GET /admin/comments" do
-    it "lists comments with their author and the post they are on" do
-      comment(author_name: "Ana", author_email: "ana@example.com", content: "Great write-up.")
-
-      get admin_comments_path
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Ana", "ana@example.com", "Great write-up.", "Index funds explained")
-    end
-
-    it "labels a comment with no author name as anonymous" do
-      comment(author_name: "")
-
-      get admin_comments_path
-
-      expect(response.body).to include("Anonymous")
-    end
-
+  describe "the tabs" do
     # All is what is not in the Trash, as in WordPress.
-    it "counts all, approved, held and trashed comments" do
+    before do
       create_list(:comment, 2, post: post_record, approved: true)
       comment(approved: false)
-      comment(trashed_at: 1.minute.ago)
+      comment(approved: true, trashed_at: 1.minute.ago)
+      comment(approved: false, trashed_at: 1.minute.ago)
+    end
+
+    it "count every comment, whichever tab is open" do
+      [ admin_comments_path, admin_comments_path(status: "trash") ].each do |path|
+        get path
+
+        expect(page.css(".tabs a").map(&:text)).to eq([ "Held 1", "Approved 2", "All 3", "Trash 2" ]), path
+      end
+    end
+
+    # The comments that wait for the admin come first.
+    it "open on the held comments" do
+      { admin_comments_path => "Held 1", admin_comments_path(status: "held") => "Held 1",
+        admin_comments_path(status: "bogus") => "Held 1", admin_comments_path(status: "approved") => "Approved 2",
+        admin_comments_path(status: "all") => "All 3", admin_comments_path(status: "trash") => "Trash 2" }.each do |path, tab|
+        get path
+
+        expect(page.css(".tabs [aria-current]").map(&:text)).to eq([ tab ]), path
+      end
+    end
+
+    it "show the comments they name" do
+      { nil => [ false ], "approved" => [ true, true ], "all" => [ true, true, false ] }.each do |status, approved|
+        get admin_comments_path(status: status)
+
+        expect(rows.size).to eq(approved.size), status.inspect
+        expect(rows.count { |row| buttons(row).first == "Hold" }).to eq(approved.count(true)), status.inspect
+      end
+    end
+  end
+
+  describe "a comment" do
+    it "shows who wrote it, when, what, and on which post" do
+      comment(author_name: "Ana Cruz", author_email: "ana@example.com", content: "Great write-up.",
+              approved: false, published_at: 2.hours.ago)
 
       get admin_comments_path
 
-      expect(response.body).to include("All (3)", "Approved (2)", "Held (1)", "Trash (1)")
+      expect(rows.sole.text.squish).to include("Ana Cruz", "ana@example.com", "About 2 hours ago", "Great write-up.")
+      expect(rows.sole.at_css("a").text).to eq("Index funds explained")
+      expect(rows.sole.at_css("a")["href"]).to eq(edit_admin_post_path(post_record))
     end
 
-    it "shows zero counts rather than failing when there are no comments" do
-      get admin_comments_path
-
-      expect(response.body).to include("All (0)", "Approved (0)", "Held (0)", "Trash (0)", "No comments.")
-    end
-
-    it "names the filter when it finds nothing" do
-      comment(approved: true)
-
-      get admin_comments_path(status: "held")
-
-      expect(response.body).to include("No held comments.")
-    end
-
-    it "leaves trashed comments out of All" do
-      comment(content: "Still here")
-      comment(content: "In the bin", trashed_at: 1.minute.ago)
+    # The form asks for a name only, so most comments have no email.
+    it "leaves no empty line where there is no email" do
+      comment(author_email: "", approved: false)
 
       get admin_comments_path
 
-      expect(response.body).to include("Still here")
-      expect(response.body).not_to include("In the bin")
+      expect(rows.sole.css(".comment__email")).to be_empty
     end
 
-    it "shows only held comments when filtered to held" do
-      comment(content: "Visible and fine", approved: true)
-      comment(content: "buy pills", approved: false)
-      comment(content: "binned and held", approved: false, trashed_at: 1.minute.ago)
+    it "says Anonymous where there is no name" do
+      comment(author_name: "", approved: false)
 
-      get admin_comments_path(status: "held")
+      get admin_comments_path
 
-      expect(response.body).to include("buy pills")
-      expect(response.body).not_to include("Visible and fine", "binned and held")
+      expect(rows.sole.at_css(".comment__name").text).to eq("Anonymous")
+      expect(rows.sole.at_css(".avatar").text).to eq("A")
     end
 
-    it "shows only approved comments when filtered to approved" do
-      comment(content: "Visible and fine", approved: true)
-      comment(content: "buy pills", approved: false)
+    # Every row has the same buttons, so each row says whose comment it is.
+    it "has its author's name as the name of its row, and skips the initials" do
+      comment(author_name: "Ana Cruz", approved: false)
 
-      get admin_comments_path(status: "approved")
+      get admin_comments_path
 
-      expect(response.body).to include("Visible and fine")
-      expect(response.body).not_to include("buy pills")
+      expect(page.at_css("##{rows.sole["aria-labelledby"]}").text).to eq("Ana Cruz")
+      expect(rows.sole.at_css(".avatar").text).to eq("AC")
+      expect(rows.sole.at_css(".avatar")["aria-hidden"]).to eq("true")
+    end
+
+    it "shows the whole of it, with its line breaks" do
+      text = "First line\nSecond line\n\n#{"word " * 300}the end."
+      comment(content: text, approved: false)
+
+      get admin_comments_path
+
+      expect(rows.sole.at_css(".comment__text").text).to eq(text)
+    end
+
+    it "makes one empty line of a run of them" do
+      comment(content: "\n\nBuy\n\n\n \n\n\npills\n\n\n", approved: false)
+
+      get admin_comments_path
+
+      expect(rows.sole.at_css(".comment__text").text).to eq("Buy\n\npills")
     end
 
     # Comment fields are written by the public. The admin is the one page a
     # signed-in author is guaranteed to open, so it must escape them too.
     it "escapes markup the commenter wrote" do
-      comment(author_name: "<img src=x onerror=alert(1)>", content: "<script>alert('xss')</script>")
+      comment(author_name: "<img src=x onerror=alert(1)>", author_email: "<b>me</b>",
+              content: "<script>alert('xss')</script>", approved: false)
 
       get admin_comments_path
 
-      expect(response.body).not_to include("<script>alert('xss')</script>")
-      expect(response.body).not_to include("<img src=x onerror=alert(1)>")
-      expect(response.body).to include("&lt;script&gt;")
+      expect(rows.sole.css("img, script, b")).to be_empty
+      expect(rows.sole.at_css(".comment__name").text).to eq("<img src=x onerror=alert(1)>")
+      expect(rows.sole.at_css(".comment__email").text).to eq("<b>me</b>")
+      expect(rows.sole.at_css(".comment__text").text).to eq("<script>alert('xss')</script>")
     end
 
     # The post page reads a comment as HTML, so an imported "[&#8230;]" shows
     # there as "[…]". The list shows the same text, and keeps markup as text.
     it "shows HTML entities as the characters they stand for" do
-      comment(content: "[&#8230;] Running LLMs &hellip; &amp; more &lt;script&gt;")
+      comment(author_name: "Tom &amp; Ana", content: "[&#8230;] LLMs &hellip; &amp; more &lt;script&gt; <a>", approved: false)
 
       get admin_comments_path
 
-      expect(response.body).to include("[…] Running LLMs … &amp; more &lt;script&gt;")
-      expect(response.body).not_to include("&amp;#8230;")
+      expect(rows.sole.at_css(".comment__name").text).to eq("Tom & Ana")
+      expect(rows.sole.at_css(".comment__text").text).to eq("[…] LLMs … & more <script> <a>")
     end
 
-    it "shortens a comment to 140 of the characters the admin sees" do
-      comment(content: "&#8230;" * 200)
+    it "offers Approve or Hold, and Trash but not Delete" do
+      comment(approved: false)
+      comment(approved: true)
 
-      get admin_comments_path
+      get admin_comments_path(status: "all")
 
-      expect(response.body).to include("#{"…" * 137}...</td>")
+      expect(rows.map { |row| buttons(row) }).to contain_exactly([ "Approve", "Trash" ], [ "Hold", "Trash" ])
     end
 
-    it "offers Trash, not Delete, outside the Trash" do
-      comment
+    # The tabs Held and Approved say it themselves.
+    it "says if it is approved or held where both are in one list" do
+      comment(approved: false)
+      comment(approved: true)
+
+      get admin_comments_path(status: "all")
+      expect(rows.map { |row| row.at_css(".status").text }).to contain_exactly("Held", "Approved")
 
       get admin_comments_path
-
-      expect(response.body).to include(">Trash</button>")
-      expect(response.body).not_to include(">Delete forever</button>", ">Delete</button>")
+      expect(page.css(".status")).to be_empty
     end
   end
 
-  describe "the Trash filter" do
-    it "lists each trashed thread with its replies, and buttons only on the first comment" do
+  describe "a tab with nothing in it" do
+    it "says so" do
+      { nil => "Nothing is waiting. New comments appear here first.", "approved" => "No comments.",
+        "all" => "No comments.", "trash" => "The Trash is empty." }.each do |status, text|
+        get admin_comments_path(status: status)
+
+        expect(page.at_css(".empty").text.squish).to eq(text), status.inspect
+      end
+    end
+
+    it "does not promise that new comments wait when they do not" do
+      SiteSetting.set("publish_new_comments", "1")
+
+      get admin_comments_path
+
+      expect(page.at_css(".empty").text.squish).to eq("Nothing is waiting. New comments are published at once.")
+    end
+  end
+
+  describe "the Trash" do
+    it "keeps a thread together, with buttons only on its first comment" do
       parent = comment(author_name: "Parent", content: "Parent words")
       comment(author_name: "Child", content: "Child words", parent: parent)
       comment(content: "Kept words")
@@ -131,24 +181,32 @@ RSpec.describe "Admin::Comments" do
 
       get admin_comments_path(status: "trash")
 
-      body = response.body
-      expect(body).to include("Parent words", "Child words")
-      expect(body).not_to include("Kept words")
-      expect(body.index("Parent words")).to be < body.index("Child words")
-      expect(body.scan(">Restore</button>").size).to eq(1)
-      expect(body.scan(">Delete forever</button>").size).to eq(1)
+      expect(rows.map { |row| row.at_css(".comment__text").text }).to eq([ "Parent words", "Child words" ])
+      expect(rows.map { |row| buttons(row) }).to eq([ [ "Restore", "Delete forever" ], [] ])
     end
 
-    # The arrow on a reply row is decoration. A screen reader hears the words.
-    it "says in words that a row is a reply" do
+    # The indent of a reply is for the eye. A screen reader hears the word.
+    it "says in words that a comment is a reply" do
       parent = comment(author_name: "Parent")
       comment(author_name: "Child", parent: parent)
       Comments::Trash.call(parent)
 
       get admin_comments_path(status: "trash")
 
-      expect(response.body).to match(%r{<tr class="is-reply">\s*<td>\s*<span class="visually-hidden">Reply: </span>Child}m)
-      expect(response.body.scan("Reply: ").size).to eq(1)
+      expect(rows.map { |row| row.at_css(".comment__name").text.squish }).to eq([ "Parent", "Reply: Child" ])
+      expect(rows.map { |row| row["class"].split.include?("is-reply") }).to eq([ false, true ])
+    end
+
+    # What it was is what Restore makes it again.
+    it "says when a comment went into the Trash and what it was before" do
+      comment(approved: true, trashed_at: 3.days.ago)
+      comment(approved: false, trashed_at: 2.hours.ago)
+
+      get admin_comments_path(status: "trash")
+
+      expect(rows.map { |row| row.text.squish }).to match([
+        a_string_including("Trashed about 2 hours ago, was held"), a_string_including("Trashed 3 days ago, was approved")
+      ])
     end
 
     it "asks before Delete forever, and counts the replies that go too" do
@@ -159,9 +217,8 @@ RSpec.describe "Admin::Comments" do
 
       get admin_comments_path(status: "trash")
 
-      expect(response.body).to include(
-        'data-turbo-confirm="Delete this comment and its 2 replies forever? You cannot undo this."'
-      )
+      expect(page.at_css("[data-turbo-confirm]")["data-turbo-confirm"])
+        .to eq("Delete this comment and its 2 replies forever? You cannot undo this.")
     end
 
     it "asks without a reply count for a comment alone" do
@@ -169,45 +226,41 @@ RSpec.describe "Admin::Comments" do
 
       get admin_comments_path(status: "trash")
 
-      expect(response.body).to include('data-turbo-confirm="Delete this comment forever? You cannot undo this."')
-    end
-
-    it "says when the Trash is empty" do
-      comment
-
-      get admin_comments_path(status: "trash")
-
-      expect(response.body).to include("The Trash is empty.")
+      expect(page.at_css("[data-turbo-confirm]")["data-turbo-confirm"])
+        .to eq("Delete this comment forever? You cannot undo this.")
     end
   end
 
   describe "pages" do
     before { stub_const("Admin::CommentsController::PER_PAGE", 2) }
 
+    def texts = rows.map { |row| row.at_css(".comment__text").text }
+    def page_links = page.css(".pager a").map { |link| link["href"] }
+
     it "splits the list, newest first, and links the pages" do
       comment(content: "Oldest words", published_at: 3.days.ago)
       comment(content: "Middle words", published_at: 2.days.ago)
       comment(content: "Newest words", published_at: 1.day.ago)
 
-      get admin_comments_path
+      get admin_comments_path(status: "approved")
 
-      expect(response.body).to include("Newest words", "Middle words", "Page 1 of 2")
-      expect(response.body).not_to include("Oldest words")
-      expect(response.body).to include(%(href="#{admin_comments_path(page: 2)}"))
+      expect(texts).to eq([ "Newest words", "Middle words" ])
+      expect(page.at_css(".pager").text).to include("Page 1 of 2")
+      expect(page_links).to eq([ admin_comments_path(status: "approved", page: 2) ])
 
-      get admin_comments_path(page: 2)
+      get admin_comments_path(status: "approved", page: 2)
 
-      expect(response.body).to include("Oldest words", "Page 2 of 2")
-      expect(response.body).to include(%(href="#{admin_comments_path(page: 1)}"))
+      expect(texts).to eq([ "Oldest words" ])
+      expect(page.at_css(".pager").text).to include("Page 2 of 2")
+      expect(page_links).to eq([ admin_comments_path(status: "approved") ])
     end
 
-    it "keeps the filter in the page links" do
+    it "keeps the address of the first tab short" do
       3.times { comment(approved: false) }
 
       get admin_comments_path(status: "held")
 
-      # The page escapes the & between the two parameters.
-      expect(response.body).to include(%(href="#{ERB::Util.h(admin_comments_path(status: "held", page: 2))}"))
+      expect(page_links).to eq([ admin_comments_path(page: 2) ])
     end
 
     it "pages the Trash by thread" do
@@ -215,45 +268,42 @@ RSpec.describe "Admin::Comments" do
 
       get admin_comments_path(status: "trash")
 
-      expect(response.body).to include("Page 1 of 2")
-      expect(response.body.scan(">Restore</button>").size).to eq(2)
+      expect(page.at_css(".pager").text).to include("Page 1 of 2")
+      expect(rows.size).to eq(2)
     end
 
     # Trashing the last comment on the last page comes back to a page that is gone.
-    it "sends a page past the last to the last page, filter kept" do
-      3.times { comment(approved: false) }
+    it "sends a page past the last to the last page, tab kept" do
+      3.times { comment(approved: true) }
 
-      get admin_comments_path(status: "held", page: 5)
+      get admin_comments_path(status: "approved", page: 5)
 
-      expect(response).to redirect_to(admin_comments_path(status: "held", page: 2))
+      expect(response).to redirect_to(admin_comments_path(status: "approved", page: 2))
     end
 
     it "sends a page past the end of a short list to page 1" do
-      comment
-
       get admin_comments_path(status: "trash", page: 3)
 
       expect(response).to redirect_to(admin_comments_path(status: "trash"))
     end
 
     it "shows no page links when one page holds everything" do
-      comment
+      comment(approved: false)
 
       get admin_comments_path
 
-      expect(response.body).not_to include("Page 1 of")
+      expect(page.css(".pager")).to be_empty
     end
 
     # A hand-made URL. Page 1, not a 500.
     it "reads a page that is not a number as page 1" do
-      comment(content: "First page words")
+      comment(content: "First page words", approved: false)
 
-      get admin_comments_path(page: "abc")
-      expect(response.body).to include("First page words")
+      [ "?page=abc", "?page[]=2", "?status[]=trash" ].each do |query|
+        get "#{admin_comments_path}#{query}"
 
-      get "#{admin_comments_path}?page[]=2"
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("First page words")
+        expect(texts).to eq([ "First page words" ]), query
+      end
     end
   end
 
@@ -263,7 +313,10 @@ RSpec.describe "Admin::Comments" do
 
       get admin_posts_path
 
-      expect(response.body).to match(%r{<span class="nav-badge" title="3 held comments">3<span class="visually-hidden"> held</span></span>})
+      # Read as "Comments 3 held". The space keeps the words apart.
+      link = Nokogiri::HTML5(response.body).at_css(%(.rail a[href="#{admin_comments_path}"]))
+      expect(link.text.squish).to eq("Comments 3 held")
+      expect(link.at_css(".rail__badge")["title"]).to eq("3 held comments")
     end
 
     it "is not there when nothing is held" do
@@ -271,7 +324,7 @@ RSpec.describe "Admin::Comments" do
 
       get admin_posts_path
 
-      expect(response.body).not_to include("nav-badge")
+      expect(response.body).not_to include("rail__badge")
     end
 
     it "does not count a held comment in the Trash" do
@@ -279,7 +332,7 @@ RSpec.describe "Admin::Comments" do
 
       get admin_posts_path
 
-      expect(response.body).not_to include("nav-badge")
+      expect(response.body).not_to include("rail__badge")
     end
   end
 
@@ -291,7 +344,7 @@ RSpec.describe "Admin::Comments" do
 
       expect(held.reload).to be_approved
       expect(response).to redirect_to(admin_comments_path)
-      expect(flash[:notice]).to eq("Comment updated.")
+      expect(flash[:notice]).to eq("Comment approved.")
     end
 
     it "holds an approved comment" do
@@ -300,15 +353,27 @@ RSpec.describe "Admin::Comments" do
       patch admin_comment_path(shown, approved: false)
 
       expect(shown.reload).not_to be_approved
+      expect(flash[:notice]).to eq("Comment held.")
+    end
+
+    # From a page that was open before the comment went into the Trash. It would
+    # say "Comment approved." of a comment that nobody can see.
+    it "leaves a comment in the Trash alone, and says what to do" do
+      trashed = comment(approved: false, trashed_at: 1.minute.ago)
+
+      patch admin_comment_path(trashed, approved: true)
+
+      expect(trashed.reload).not_to be_approved
+      expect(flash[:alert]).to eq("That comment is in the Trash. Restore it first.")
     end
 
     it "returns to the filtered list and page it came from" do
       held = comment(approved: false)
-      held_list = admin_comments_url(status: "held", page: 2)
+      list = admin_comments_url(status: "all", page: 2)
 
-      patch admin_comment_path(held, approved: true), headers: { "HTTP_REFERER" => held_list }
+      patch admin_comment_path(held, approved: true), headers: { "HTTP_REFERER" => list }
 
-      expect(response).to redirect_to(held_list)
+      expect(response).to redirect_to(list)
     end
 
     it "takes the comment off the public post once held" do

@@ -171,7 +171,7 @@ RSpec.describe "Admin::PostPreviews" do
         preview(title: "A post", content: "x")
 
         expect(response.body).to include('<body class="site">')
-        expect(response.body).not_to include("admin-bar")
+        expect(response.body).not_to include("rail__nav")
       end
     end
   end

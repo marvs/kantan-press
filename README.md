@@ -229,9 +229,10 @@ or credentials. It can still include JavaScript that runs in your visitors'
 browsers, so only install themes you trust. If a theme fails to render in
 production, the app logs the error and shows a plain built-in version of the page.
 
-The default theme, Independent, is based on Independent Publisher by Raam Dev. It
-has a full-width cover image, a single reading column, and settings for the accent
-color, cover height, word count and body font.
+The default theme, Independent, is based on Independent Publisher by Raam Dev. The
+home page leads with the newest post. Posts have a full-width cover image, a single
+reading column and a list of their sections. Its settings are the accent color, cover
+height, word count and body font.
 
 To write your own, see [docs/THEMES.md](docs/THEMES.md).
 

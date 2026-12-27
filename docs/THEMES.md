@@ -70,11 +70,33 @@ in templates as `{{ settings.<key> }}`. Three types are supported:
 
 | Type | Renders as | Validation |
 |---|---|---|
-| `color` | A colour picker | Must be `#rrggbb` |
-| `select` | A dropdown; needs an `options` array | Must be one of the declared options |
+| `color` | A colour picker, with a swatch for each entry in `options` | Must be `#rrggbb` |
+| `select` | Up to four `options` side by side, more as a dropdown; needs an `options` array | Must be one of the declared options |
 | `boolean` | A checkbox | Coerced to true/false |
 
-`options` entries are `{ "value": …, "label": … }` pairs, or bare strings.
+`options` entries are `{ "value": …, "label": … }` pairs, or bare strings. On a
+`color` they are suggestions, and the picker still gives any other colour. Give
+each one a label: it is the name of the swatch.
+
+```json
+{
+  "key": "accent_color", "type": "color", "label": "Accent colour", "default": "#57ad68",
+  "options": [
+    { "value": "#57ad68", "label": "Green" },
+    { "value": "#3f7fc4", "label": "Blue" }
+  ]
+}
+```
+
+The settings page shows the site beside the form, with the values in the form,
+before anything is saved. It has the home page and one post. A setting that shows
+on one of them only names it: `"preview": "post"` or `"preview": "home"`. A change
+to that setting then opens that page.
+
+**No script runs in the preview,** because a theme can be previewed before anyone
+decides to trust it. What your `theme.js` adds to a page is missing there, so give
+the page a sensible look without it. Links and forms do nothing. A template that
+does not render shows its error in place of the page.
 
 A value that fails validation is refused, and a key the theme did not declare is
 rejected rather than stored. That matters because these values are interpolated
@@ -145,6 +167,7 @@ Given to `post.liquid` and `page.liquid`, and looped over as `posts` in
 | `post.author_name` | The author's display name from Admin → Profile, else the part of their email before the `@`. Never the whole address. May be blank on imported posts |
 | `post.categories`, `post.tags` | Each has `name`, `slug`, `url` |
 | `post.featured_image` | Nil unless the image is stored; else `url`, `alt`, `title`, `caption`, `width`, `height` |
+| `post.related_posts` | Up to two published posts to read next, each with the fields in this table. The ones that share the most categories and tags with this post come first, then the nearest in date. It is a query of its own, so print it on the post's own page, not for every post in a list |
 | `post.comments`, `post.comment_count` | Approved comments only, never a held comment or one in the Trash. In thread order: each reply comes straight after the comment it answers |
 | `post.comment_form_html` | **Raw.** The comment form, rendered by the app. Nil on a page, in a list, and while comments are closed. See [Comments](#comments) |
 | `post.page` | True for a page |
@@ -258,20 +281,44 @@ differ from the live page:
 | `post.id` | Nil: the post may not exist yet |
 | `post.featured_image.url` | A `data:` URL when the author has just picked the file, so do not add a query string or a size to it |
 | `post.comments`, `post.comment_form_html` | Empty and nil |
+| `post.related_posts` | Empty |
 | `page.title` | Starts with "Preview: " |
 | `page.description`, `page.canonical_url`, `page.image_url`, `page.published_time` | Nil: a preview has no public address |
 
-### `pagination` (index) and `archive` (archives)
+### `pagination`
+
+Given to `index.liquid`, `archive.liquid` and `search.liquid`. On all three,
+`posts` is one page of the list: as many posts as the owner sets in **Admin →
+Settings**. `pagination` links to the pages on either side of it.
 
 `pagination.current_page`, `total_pages`, `previous_url`, `next_url`. The urls
 are nil at the ends.
 
-`archive.title`, `archive.description`, `archive.kind` (`category`, `tag`,
-`month` or `search`). A month archive also has `archive.year` and
-`archive.month` as numbers, for `{{ archive.year | archive_url: archive.month }}`.
+```liquid
+{% if pagination.total_pages > 1 %}
+  <nav aria-label="Pagination">
+    Page {{ pagination.current_page }} of {{ pagination.total_pages }}
+    {% if pagination.previous_url %}<a href="{{ pagination.previous_url }}">Newer posts</a>{% endif %}
+    {% if pagination.next_url %}<a href="{{ pagination.next_url }}">Older posts</a>{% endif %}
+  </nav>
+{% endif %}
+```
 
-`archive.title` and `archive.description` are escaped like every other text
-field, so write `{{ archive.title }}` without `| escape`.
+**Print these links in `archive.liquid` too.** An archive once listed all of its
+posts on one page. If your `archive.liquid` prints no links, readers see only
+the newest page of a long category.
+
+### `archive`
+
+Given to `archive.liquid`, for a category, a tag or a month, and to
+`search.liquid`.
+
+| Field | |
+|---|---|
+| `archive.title`, `archive.description` | Escaped, like every other text field, so write `{{ archive.title }}` without `\| escape` |
+| `archive.kind` | `category`, `tag`, `month` or `search` |
+| `archive.total_count` | How many posts the archive has, across every page |
+| `archive.year`, `archive.month` | On a month only. Numbers, for `{{ archive.year \| archive_url: archive.month }}` |
 
 ### `search`
 
@@ -308,17 +355,21 @@ On top of Liquid's own (`date`, `escape`, `strip_html`, `truncate`, …):
 | `{{ slug \| post_url }}` | `/slug/` |
 | `{{ slug \| category_url }}`, `{{ slug \| tag_url }}` | `/category/slug/`, `/tag/slug/` |
 | `{{ year \| archive_url: month }}` | `/2026/07/`, with a two-digit month |
+| `{{ 1337 \| number_with_delimiter }}` | `1,337` |
 
 Post and archive URLs end with a slash, as WordPress wrote them. The form
 without the slash is a 301 to it. Build links with these filters or with
 `post.url`, `category.url` and `tag.url`, never by hand, or every visit to the link costs
 a redirect.
-| `{{ 1337 \| number_with_delimiter }}` | `1,337` |
 
 ## Templates
 
 `layout.liquid` wraps every page and must emit the whole document, `<!DOCTYPE
 html>` included. The rendered page goes where you put `{{ content_for_layout }}`.
+
+The layout is handed the same objects as the template inside it, so it can tell
+one kind of page from another: `{% if post %}` is true on a post or a page,
+`{% if archive %}` on an archive or a search, and neither on the home page.
 
 Write the closing `</head>` tag out, even though HTML lets you leave it off. The
 app puts two things just before it: the site's Google Analytics tag, and on a
@@ -345,7 +396,12 @@ because the stylesheet is served from `assets/`.
   as a document would otherwise run its own `<script>` on the site's origin.
   This does not affect SVGs used in `<img>`, CSS, JS or fonts.
 - Renders are subject to Liquid's resource limits, so a runaway loop aborts
-  rather than taking the box down.
+  rather than taking the box down. Text that you `assign` or `capture` counts
+  towards them by its size, so never copy `post.body_html` into a variable: a
+  long post would go over.
+- **The headings in a post have no ids.** The app serves the stored markup as it
+  is, so a list of the post's sections needs a script to add them. The
+  Independent theme's `theme.js` has one.
 - If a theme raises, production logs the error and falls back to the app's own
   ERB views, so a broken theme cannot take the site down. In development it
   raises, so you see it immediately.

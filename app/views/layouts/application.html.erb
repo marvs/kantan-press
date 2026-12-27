@@ -12,7 +12,7 @@
     <%= auto_discovery_link_tag :atom, feed_url, title: "#{KantanPress::Config.site_title} feed" %>
 
     <%= site_favicon_tag %>
-    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "fonts", "application", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
 
     <%# The sign-in page shares this layout and opts out: it is the way into the
@@ -21,10 +21,12 @@
   </head>
 
   <body class="site">
-    <%# Deliberately shaped like the Independent theme's masthead — same
-        elements in the same order — so the pages the app renders itself read as
-        the same site. The theme is Liquid and cannot be reached from here, so
-        this is a duplicate by intent, not an abstraction waiting to happen. %>
+    <%# A plain header for the pages the app renders itself: sign-in, and the
+        views that stand in when a theme raises. It has the name, the tagline and
+        the type of the Independent theme, so they read as the same site, but not
+        its band or its layout. The theme is Liquid and cannot be reached from
+        here, so what they share is a duplicate by intent, not an abstraction
+        waiting to happen. %>
     <header class="site-header">
       <div class="wrap">
         <p class="site-title"><a href="<%= root_path %>"><%= KantanPress::Config.site_title %></a></p>

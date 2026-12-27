@@ -1,64 +1,56 @@
 <% content_for :title, "Import from WordPress" %>
+<% config = KantanPress::Config %>
 
-<div class="admin-head">
+<header class="page-head">
   <h1>Import from WordPress</h1>
-  <%= link_to "Import history", admin_imports_path, class: "btn btn-secondary" %>
-</div>
+  <%= link_to "All imports", admin_imports_path, class: "btn btn-secondary" %>
+</header>
 
-<div class="row">
-  <div class="main">
-    <div class="card">
-      <div class="card-head">WXR export file</div>
-      <div class="card-body">
-        <%= form_with url: admin_imports_path, method: :post do |form| %>
-          <div class="field">
-            <%= form.label :file, "Export file (.xml)" %>
-            <%= form.file_field :file, accept: ".xml,text/xml,application/xml" %>
-            <p class="hint">
-              In WordPress: <strong>Tools → Export → All content</strong>. The download is
-              a WXR file — RSS with WordPress's own namespace bolted on.
-            </p>
-          </div>
-          <%= form.submit "Start import", class: "btn" %>
-        <% end %>
-      </div>
-    </div>
+<% if config.media_base_url.blank? %>
+  <p class="errors">
+    <strong>Set KANTAN_MEDIA_BASE_URL on the server before you import.</strong>
+    Without it, the images in your posts get no address.
+  </p>
+<% end %>
+
+<%= form_with url: admin_imports_path, class: "panel section" do |form| %>
+  <div class="section__about">
+    <h2>Export file</h2>
+    <p>In WordPress, open Tools, then Export. Choose All content and download the file.</p>
   </div>
-
-  <div class="side">
-    <div class="card">
-      <div class="card-head">What happens</div>
-      <div class="card-body" style="font-size:0.86rem;line-height:1.6">
-        <ol style="padding-left:1.1rem;margin:0">
-          <li>Categories and tags are created, nesting preserved.</li>
-          <li>Attachments are registered, keeping their original
-              <span class="mono">wp-content/uploads/…</span> key.</li>
-          <li>Posts and pages import with block markup untouched; every image URL in
-              the body is rewritten onto your media host.</li>
-          <li>Each image is downloaded and pushed to storage by a background job, so
-              this page returns immediately.</li>
-        </ol>
-        <p style="margin-bottom:0">
-          Re-running the same export updates records in place rather than duplicating them.
-        </p>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head">Current configuration</div>
-      <div class="card-body" style="font-size:0.85rem">
-        <p style="margin-top:0">
-          Storage backend: <strong><%= KantanPress::Config.storage_backend %></strong><br>
-          Media base URL: <span class="mono"><%= KantanPress::Config.media_base_url.presence || "(not set)" %></span><br>
-          Legacy site URL: <span class="mono"><%= KantanPress::Config.legacy_site_url.presence || "(read from export)" %></span>
-        </p>
-        <% if KantanPress::Config.media_base_url.blank? %>
-          <p style="color:var(--danger);margin-bottom:0">
-            Set <span class="mono">KANTAN_MEDIA_BASE_URL</span> before importing, or image
-            URLs will be rewritten to nothing.
-          </p>
-        <% end %>
-      </div>
-    </div>
+  <div class="section__body">
+    <%= field_with_note form, :file, "Export file (.xml)", type: :file_field, accept: ".xml,text/xml,application/xml", required: true,
+          hint: "You can import the same file again. It updates what is there and adds nothing twice." %>
+    <div><%= form.submit "Start import", class: "btn" %></div>
   </div>
-</div>
+<% end %>
+
+<section class="panel section">
+  <div class="section__about">
+    <h2>What happens</h2>
+    <p>The import runs in the background, so you can leave the page.</p>
+  </div>
+  <div class="section__body">
+    <ul class="section__list">
+      <li>Posts, pages and comments come in as they were written. Only the addresses of images, and of links to your old site, change.</li>
+      <li>WordPress categories become topics. Tags stay tags.</li>
+      <li>Each image is copied from your old site, so keep that site online until every download is stored.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="panel section">
+  <div class="section__about">
+    <h2>Where images go</h2>
+    <p>These are set on the server.</p>
+  </div>
+  <div class="section__body">
+    <dl class="facts">
+      <% { "Copied from" => config.legacy_site_url.presence || "The site in the export file",
+           "Stored" => config.storage_backend == :s3 ? "In S3 storage" : "On this server",
+           "Addresses start with" => config.media_base_url.presence || "Not set" }.each do |term, fact| %>
+        <div><dt><%= term %></dt><dd><%= fact %></dd></div>
+      <% end %>
+    </dl>
+  </div>
+</section>

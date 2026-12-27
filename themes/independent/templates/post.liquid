@@ -1,101 +1,150 @@
 {%- comment -%}
-  A single post. The title lives inside the cover image when there is one, and
-  falls back to an ordinary header when there is not — otherwise a post with no
-  featured image would open on a black band.
+  A single post. The title sits on the cover image when there is one, and on the
+  band when there is not, so no post opens on an empty picture.
 {%- endcomment -%}
 
 {%- comment -%}
-  The date and word count are captured apart from the rest of the byline so
-  they can share one wrapper: on a narrow screen that wrapper takes a row of
-  its own under the category, and on a wide one it sits inline. Only emit it
-  when there is something in it, or an empty box takes that row.
+  A post that uses some heading level at least twice gets the "Sections" list.
+  theme.js fills it, but the decision is made here, so the text has its
+  place from the start and does not move when the script runs.
+
+  Only the number is assigned. Liquid counts the bytes of what a template
+  assigns, and the pieces of one long post would use up the whole allowance.
 {%- endcomment -%}
-{%- capture byline_stats -%}
-  {%- if post.published_at -%}
-    <span class="byline__stat">
-      <svg class="byline__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d="M7 2.75v3M17 2.75v3M3 9.25h18M4.5 5.5h15A1.5 1.5 0 0 1 21 7v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20V7a1.5 1.5 0 0 1 1.5-1.5Z"/>
-      </svg>
-      <span>{{ post.published_at | date: "%B %-d, %Y" }}</span>
-    </span>
+{%- assign sections = false -%}
+{%- assign levels = "<h2,<h3,<h4,<h5,<h6" | split: "," -%}
+{%- for level in levels -%}
+  {%- assign pieces = post.body_html | split: level | size -%}
+  {%- if pieces > 2 -%}
+    {%- assign sections = true -%}
+    {%- break -%}
   {%- endif -%}
-  {%- if settings.show_word_count and post.word_count > 0 -%}
-    <span class="byline__stat">
-      <svg class="byline__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d="M13.75 2.5H6.5A1.5 1.5 0 0 0 5 4v16a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V7.75L13.75 2.5Z"/>
-        <path d="M13.5 2.75V8.25h5.25M8.5 12.75h7M8.5 16.5h4.5"/>
-      </svg>
-      <span>{{ post.word_count | number_with_delimiter }} Words</span>
-    </span>
-  {%- endif -%}
-{%- endcapture -%}
+{%- endfor -%}
 
-{%- capture byline -%}
-  {%- if post.author_name != blank %}<span>{{ post.author_name }}</span>{% endif -%}
-  {%- if post.categories.size > 0 -%}
-    <span>in
-      {%- for category in post.categories %}
-        <a href="{{ category.url }}">{{ category.name }}</a>{% unless forloop.last %},{% endunless %}
-      {%- endfor -%}
-    </span>
-  {%- endif -%}
-  {%- if byline_stats != blank %}<span class="byline__stats">{{ byline_stats }}</span>{% endif -%}
-{%- endcapture -%}
+{%- comment -%}
+  The comments section shows when there are comments or a form to write one.
+  comment_form_html is nil on a page and while comments are closed.
+{%- endcomment -%}
+{%- assign discussion = false -%}
+{%- if post.comment_count > 0 or post.comment_form_html -%}
+  {%- assign discussion = true -%}
+{%- endif -%}
 
-{% if post.featured_image %}
-  <div class="post-cover">
-    <img class="post-cover__image" src="{{ post.featured_image.url }}" alt="{{ post.featured_image.alt }}"
-         fetchpriority="high" decoding="async">
-    <div class="post-cover__scrim"></div>
-    <a class="post-cover__home" href="{{ site.url }}" aria-label="{{ site.title }}">&#8962;</a>
-
-    <div class="cover-meta">
-      <h1 class="entry-title">{{ post.title }}</h1>
-      <div class="entry-meta byline">{{ byline }}</div>
-    </div>
-  </div>
-{% else %}
-  <header class="site-header site-header--compact">
-    <div class="wrap">
-      <p class="site-title"><a href="{{ site.url }}">{{ site.title }}</a></p>
-    </div>
-  </header>
-{% endif %}
-
-<main class="site-main">
-  <article class="wrap">
-    {% unless post.featured_image %}
-      <header class="entry-header">
+{%- capture title_block -%}
+  {%- if post.categories.size > 0 %}
+        <p class="entry-topics">
+          {%- for category in post.categories %}
+          <a href="{{ category.url }}">{{ category.name }}</a>
+          {%- endfor %}
+        </p>
+  {%- endif %}
         <h1 class="entry-title">{{ post.title }}</h1>
-        <div class="entry-meta byline">{{ byline }}</div>
+        <p class="byline">
+          {%- if post.author_name != blank %}
+          <span>{{ post.author_name }}</span>
+          {%- endif %}
+          {%- if post.published_at %}
+          <time datetime="{{ post.published_at | date: "%Y-%m-%d" }}">{{ post.published_at | date: "%B %-d, %Y" }}</time>
+          {%- endif %}
+          {%- if settings.show_word_count and post.word_count > 0 %}
+          <span>{{ post.word_count | number_with_delimiter }} words</span>
+          {%- endif %}
+          {%- if post.comment_count > 0 %}
+          <a href="#comments">{{ post.comment_count }} comment{% unless post.comment_count == 1 %}s{% endunless %}</a>
+          {%- endif %}
+        </p>
+{%- endcapture -%}
+
+<main class="site-main post{% if sections %} post--sections{% endif %}">
+  <article>
+    {% if post.featured_image %}
+      <div class="post-cover">
+        <img class="post-cover__image" src="{{ post.featured_image.url }}" alt="{{ post.featured_image.alt }}"
+             fetchpriority="high" decoding="async">
+        <div class="post-cover__scrim"></div>
+        <div class="cover-meta">{{ title_block }}
+        </div>
+      </div>
+    {% else %}
+      <header class="entry-header band">
+        <div class="entry-header__inner">{{ title_block }}
+        </div>
       </header>
-    {% endunless %}
-
-    <div class="entry-content">{{ post.body_html }}</div>
-
-    {% if post.tags.size > 0 %}
-      <footer class="entry-footer">
-        Tagged
-        {%- for tag in post.tags %}
-          <a href="{{ tag.url }}">{{ tag.name }}</a>{% unless forloop.last %},{% endunless %}
-        {%- endfor %}
-      </footer>
     {% endif %}
 
-    {%- comment -%}
-      The section shows when there are comments or a form to write one. The
-      app renders the form; comment_form_html is nil on a page and while
-      comments are closed, and so is each comment's reply_url.
+    <div class="entry-layout">
+      {%- if sections %}
+      {%- comment -%}
+        hidden until theme.js has put the headings in. theme.css keeps the space
+        it will take.
+      {%- endcomment %}
+      <nav class="toc" aria-label="Sections" hidden>
+        <details>
+          <summary>Sections</summary>
+          <ol>
+            {%- if post.comment_count > 0 %}
+            <li class="toc__comments"><a href="#comments">Comments</a></li>
+            {%- endif %}
+          </ol>
+        </details>
+      </nav>
+      {%- endif %}
 
-      The form is printed inside the header: it is a "Leave a comment" button
-      and the thanks banner until the dialog opens, and theme.css gives its
-      wrapper display: contents, so the button sits beside the count and the
-      banner wraps to a row of its own.
+      <div class="entry-body">
+        <div class="entry-content">{{ post.body_html }}</div>
+
+        {%- if post.tags.size > 0 %}
+        <div class="tag-list entry-tags">
+          <span>Tagged</span>
+          {%- for tag in post.tags %}
+          <a href="{{ tag.url }}">{{ tag.name }}</a>
+          {%- endfor %}
+        </div>
+        {%- endif %}
+      </div>
+    </div>
+  </article>
+
+  <div class="post-end">
+    {%- if post.related_posts.size > 0 %}
+    <section class="keep-reading" aria-labelledby="keep-reading">
+      <h2 class="section-title" id="keep-reading">Keep reading</h2>
+      <div class="keep-reading__posts">
+        {%- for related in post.related_posts %}
+        <article class="next-post">
+          {%- comment -%}
+            The picture box is index.liquid's, with the date in it when the post
+            has no cover. {% render %} has no file system wired up yet, so markup
+            two templates share is repeated. See docs/THEMES.md.
+          {%- endcomment %}
+          <a class="post-thumb{% unless related.featured_image %} post-thumb--dated{% endunless %}" href="{{ related.url }}" aria-hidden="true" tabindex="-1">
+            {%- if related.featured_image %}
+            <img src="{{ related.featured_image.url }}" alt="" loading="lazy" decoding="async">
+            {%- else %}
+            {{ related.published_at | date: "%b %-d" }}
+            {%- endif %}
+          </a>
+          <div class="next-post__text">
+            <h3 class="entry-title"><a href="{{ related.url }}">{{ related.title }}</a></h3>
+            <p class="entry-meta"><time datetime="{{ related.published_at | date: "%Y-%m-%d" }}">{{ related.published_at | date: "%B %-d, %Y" }}</time></p>
+          </div>
+        </article>
+        {%- endfor %}
+      </div>
+    </section>
+    {%- endif %}
+
+    {%- comment -%}
+      The app renders the form, and it is printed inside the header: it is a
+      "Leave a comment" button and the thanks banner until the dialog opens, and
+      theme.css gives its wrapper display: contents, so the button sits beside
+      the count and the banner wraps to a row of its own. Each comment's
+      reply_url is nil while comments are closed.
 
       The avatar's letters and hue come from the name. The hue is an integer,
       so it can go straight into the style attribute.
     {%- endcomment -%}
-    {% if post.comment_count > 0 or post.comment_form_html %}
+    {% if discussion %}
       <section class="comments" id="comments">
         <header class="comments__header">
           <h2 class="comments__title">
@@ -137,5 +186,5 @@
         {% endfor %}
       </section>
     {% endif %}
-  </article>
+  </div>
 </main>

@@ -77,7 +77,7 @@ RSpec.describe "Admin::Posts" do
       category = create(:category)
       tag = create(:tag)
 
-      patch admin_post_path(record), params: { post: { category_ids: [ category.id ], tag_ids: [ tag.id ] } }
+      patch admin_post_path(record), params: { post: { category_ids: [ category.id ], tag_names: tag.name } }
 
       expect(record.reload.categories).to eq([ category ])
       expect(record.tags).to eq([ tag ])
@@ -90,6 +90,16 @@ RSpec.describe "Admin::Posts" do
 
       expect(record.reload).to be_published
       expect(record.published_at).to be_present
+    end
+
+    # Its date is still to come, so readers cannot open it yet.
+    it "says for when it scheduled a draft with a later date" do
+      record = create(:post, :draft, published_at: Time.utc(2099, 6, 3))
+
+      patch publish_admin_post_path(record)
+
+      expect(record.reload).to be_scheduled
+      expect(flash[:notice]).to eq("Post scheduled for June 3, 2099.")
     end
 
     it "unpublishes without discarding the original date" do
@@ -178,19 +188,10 @@ RSpec.describe "Admin::Posts" do
       it "asks for a POST, after the form's own _method" do
         get edit_admin_post_path(create(:post))
 
-        expect(post_form.css("[name=_method]").map { |field| field["value"] }).to eq(%w[patch post post])
+        expect(post_form.css("[name=_method]").map { |field| field["value"] }).to eq(%w[patch post])
       end
 
-      # The open drawer covers the toolbar, and it is where the image, the tags
-      # and the excerpt are set. Save has a second copy there for that reason.
-      it "is in the settings drawer as well" do
-        get edit_admin_post_path(create(:post))
-
-        in_drawer = page.css(".settings-drawer__foot button").map { |candidate| candidate.text.strip }
-        expect(in_drawer).to eq([ "Preview" ])
-      end
-
-      # Enter in the title field presses the form's first submit button.
+      # Enter in a field presses the form's first submit button.
       it "comes after Save post, so Enter still saves" do
         get edit_admin_post_path(create(:post))
 
@@ -199,21 +200,10 @@ RSpec.describe "Admin::Posts" do
     end
 
     describe "taxonomy controls" do
-      it "renders categories and tags as checkboxes rather than a multi-select" do
-        create(:category, name: "AI")
-        create(:tag, name: "LLM")
-
-        get new_admin_post_path
-
-        expect(response.body).to include('type="checkbox"')
-        expect(response.body).to include("check-list")
-        expect(response.body).not_to include("multiple=\"multiple\"")
-      end
-
-      it "creates and attaches tags typed inline" do
+      it "creates and attaches the typed tags" do
         record = create(:post)
 
-        patch admin_post_path(record), params: { post: { new_tag_names: "Ruby, Local LLMs" } }
+        patch admin_post_path(record), params: { post: { tag_names: "Ruby, Local LLMs" } }
 
         expect(record.reload.tags.map(&:name)).to contain_exactly("Ruby", "Local LLMs")
       end
@@ -223,7 +213,7 @@ RSpec.describe "Admin::Posts" do
         record = create(:post)
 
         expect {
-          patch admin_post_path(record), params: { post: { new_tag_names: "ruby" } }
+          patch admin_post_path(record), params: { post: { tag_names: "ruby" } }
         }.not_to change(Tag, :count)
 
         expect(record.reload.tags).to eq([ existing ])
@@ -232,7 +222,7 @@ RSpec.describe "Admin::Posts" do
       it "ignores blank entries in the tag list" do
         record = create(:post)
 
-        patch admin_post_path(record), params: { post: { new_tag_names: "Ruby, , ,  " } }
+        patch admin_post_path(record), params: { post: { tag_names: "Ruby, , ,  " } }
 
         expect(record.reload.tags.map(&:name)).to eq([ "Ruby" ])
       end
@@ -241,14 +231,14 @@ RSpec.describe "Admin::Posts" do
       it "shows the form again when a tag cannot be saved, with everything typed" do
         record = create(:post, title: "Saved title")
 
-        patch admin_post_path(record), params: { post: { title: "Edited title", content: "<p>Edited.</p>", new_tag_names: "Ruby, 日本" } }
+        patch admin_post_path(record), params: { post: { title: "Edited title", content: "<p>Edited.</p>", tag_names: "Ruby, 日本" } }
 
         page = Nokogiri::HTML5(response.body)
         expect(response).to have_http_status(:unprocessable_content)
         expect(page.at_css(".errors").text).to include("The tag “日本” needs at least one Latin letter or number.")
-        expect(page.at_css("#post_title")["value"]).to eq("Edited title")
+        expect(page.at_css("#post_title").text.strip).to eq("Edited title")
         expect(page.at_css("#post_content").text.strip).to eq("<p>Edited.</p>")
-        expect(page.at_css("#post_new_tag_names")["value"]).to eq("Ruby, 日本")
+        expect(page.at_css("#post_tag_names")["value"]).to eq("Ruby, 日本")
         expect(record.reload.title).to eq("Saved title")
       end
 
@@ -257,11 +247,11 @@ RSpec.describe "Admin::Posts" do
         record = create(:post, title: "Saved title")
 
         [ [ :patch, admin_post_path(record) ], [ :post, admin_posts_path ] ].each do |verb, path|
-          public_send(verb, path, params: { post: { title: "", content: "x", new_tag_names: "Kamal", category_ids: [ category.id ] } })
+          public_send(verb, path, params: { post: { title: "", content: "x", tag_names: "Kamal", category_ids: [ category.id ] } })
 
           page = Nokogiri::HTML5(response.body)
           expect(response).to have_http_status(:unprocessable_content)
-          expect(page.at_css("#post_new_tag_names")["value"]).to eq("Kamal")
+          expect(page.at_css("#post_tag_names")["value"]).to eq("Kamal")
           expect(page.at_css("#post_category_ids_#{category.id}")["checked"]).to be_present
         end
 
@@ -270,7 +260,7 @@ RSpec.describe "Admin::Posts" do
       end
 
       it "does the same on a new post" do
-        expect { post admin_posts_path, params: { post: { title: "A post", content: "x", new_tag_names: "日本" } } }
+        expect { post admin_posts_path, params: { post: { title: "A post", content: "x", tag_names: "日本" } } }
           .not_to change(Post, :count)
 
         expect(response).to have_http_status(:unprocessable_content)
@@ -283,23 +273,6 @@ RSpec.describe "Admin::Posts" do
         Rack::Test::UploadedFile.new(
           StringIO.new("\x89PNG\r\n\x1a\n data"), "image/png", original_filename: filename
         )
-      end
-
-      it "shows a thumbnail grid of existing media" do
-        item = create(:media_item, :stored)
-
-        get new_admin_post_path
-
-        expect(response.body).to include("media-grid")
-        expect(response.body).to include(item.url)
-      end
-
-      it "leaves unstored media out of the picker" do
-        pending_item = create(:media_item)
-
-        get new_admin_post_path
-
-        expect(response.body).not_to include(pending_item.url)
       end
 
       it "uploads a new image and attaches it" do
@@ -324,7 +297,7 @@ RSpec.describe "Admin::Posts" do
         expect(response.body).to include("not an allowed image type")
       end
 
-      it "clears the featured image when None is chosen" do
+      it "clears the featured image when No image is chosen" do
         item = create(:media_item, :stored)
         record = create(:post, featured_media_item: item)
 

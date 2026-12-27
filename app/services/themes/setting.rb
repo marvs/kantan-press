@@ -10,9 +10,15 @@ module Themes
     KEY_FORMAT = /\A[a-z][a-z0-9_]*\z/
     COLOR_FORMAT = /\A#\h{6}\z/
 
+    # The pages the settings page can preview.
+    PREVIEWS = %w[home post].freeze
+
     Option = Struct.new(:value, :label)
 
-    attr_reader :key, :type, :label, :description, :options
+    # options are the choices of a select. On a color they are swatches: colours
+    # the theme suggests, beside the picker that gives any other. preview is the
+    # page that shows this setting, or nil when any page does.
+    attr_reader :key, :type, :label, :description, :options, :preview
 
     def initialize(attributes)
       attributes = attributes.to_h.transform_keys(&:to_s)
@@ -22,6 +28,7 @@ module Themes
       @label = attributes["label"].presence || @key.humanize
       @description = attributes["description"].presence
       @options = build_options(attributes["options"])
+      @preview = attributes["preview"].to_s.presence_in(PREVIEWS)
       @raw_default = attributes["default"]
     end
 
@@ -46,7 +53,15 @@ module Themes
         problems << "setting #{key}: default #{default.inspect} is not one of its options"
       end
 
-      problems << "setting #{key}: default must be a #rrggbb colour" if type == "color" && !valid_value?(default)
+      if type == "color"
+        problems << "setting #{key}: default must be a #rrggbb colour" unless valid_value?(default)
+
+        # The settings page puts these into a style attribute.
+        option_values.reject { |value| valid_value?(value) }.each do |value|
+          problems << "setting #{key}: option #{value.inspect} must be a #rrggbb colour"
+        end
+      end
+
       problems
     end
 
@@ -73,12 +88,10 @@ module Themes
       # Options may be given as {"value","label"} pairs or as bare strings.
       def build_options(raw)
         Array(raw).map do |option|
-          if option.is_a?(Hash)
-            option = option.transform_keys(&:to_s)
-            Option.new(option["value"].to_s, option["label"].presence || option["value"].to_s)
-          else
-            Option.new(option.to_s, option.to_s)
-          end
+          option = option.is_a?(Hash) ? option.transform_keys(&:to_s) : { "value" => option }
+          value = cast(option["value"]).to_s
+
+          Option.new(value, option["label"].presence || value)
         end
       end
   end

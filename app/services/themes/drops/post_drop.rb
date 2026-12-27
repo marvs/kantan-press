@@ -20,7 +20,10 @@ module Themes
 
       # The author's own content, emitted exactly as WordPress served it. The
       # embed pass is the one transformation, matching PostsHelper#render_post_body.
-      def body_html = Wordpress::EmbedRenderer.call(@post.content)
+      # Memoised: a theme can look for headings in it before it prints it.
+      def body_html
+        @body_html ||= Wordpress::EmbedRenderer.call(@post.content)
+      end
 
       def excerpt = h(plain_excerpt)
 
@@ -38,6 +41,12 @@ module Themes
       # comments, and each call would otherwise be another query.
       def comments = comment_drops
       def comment_count = comment_drops.size
+
+      # Two posts to read after this one, see Posts::Related. A query of its own,
+      # so for the post's own page, not for each post in a list.
+      def related_posts
+        @related_posts ||= Posts::Related.call(@post).map { |post| PostDrop.new(post) }
+      end
 
       # Raw: the app rendered it, with the CSRF token, the field names and the
       # Turnstile widget. A theme prints it where the form goes. Nil on a page,

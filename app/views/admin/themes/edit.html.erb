@@ -1,65 +1,58 @@
 <% content_for :title, "#{@bundle.name} settings" %>
+<% content_for :head, javascript_include_tag("theme_preview", defer: true) %>
 
-<div class="admin-head">
-  <h1><%= @bundle.name %> settings</h1>
-  <%= link_to "Back to themes", admin_themes_path, class: "btn btn-secondary" %>
+<header class="page-head">
+  <div>
+    <h1><%= @bundle.name %></h1>
+    <p class="page-head__note"><%= theme_note(@bundle, active: @is_active) %></p>
+  </div>
+  <%= link_to "All themes", admin_themes_path, class: "btn btn-secondary" %>
+</header>
+
+<div class="theme-settings">
+  <% if @bundle.settings_schema.any? %>
+    <%= form_with url: admin_theme_path(@bundle.slug), method: :patch, class: "panel theme-form", data: { theme_settings: true } do |form| %>
+      <% if @theme.errors.any? %>
+        <%= render "admin/shared/errors", title: "The settings are not saved.", messages: @theme.errors.full_messages %>
+      <% end %>
+
+      <% values = @theme.settings_with_defaults %>
+      <% @bundle.settings_schema.each do |setting| %>
+        <%= render "setting_field", setting: setting, value: values[setting.key] %>
+      <% end %>
+
+      <div class="theme-form__actions">
+        <%= form.submit "Save settings", class: "btn" %>
+        <button type="submit" form="reset-theme" class="btn btn-quiet">Reset to defaults</button>
+      </div>
+    <% end %>
+  <% else %>
+    <p class="panel theme-form theme-form__none">This theme has no settings.</p>
+  <% end %>
+
+  <%# The tabs open their page in the frame by themselves. theme_preview.js adds
+      the values in the form, and the preview then follows each change. %>
+  <section class="preview" aria-labelledby="preview" data-theme-preview="<%= admin_theme_preview_path(@bundle.slug, view: "home") %>">
+    <div class="preview__head">
+      <h2 id="preview">Preview</h2>
+      <% if @has_posts %>
+        <nav class="tabs" aria-label="Page to preview">
+          <% { "home" => "Home page", "post" => "Post" }.each do |view, label| %>
+            <%= link_to label, admin_theme_preview_path(@bundle.slug, view: view), target: "theme-preview",
+                  aria: { current: ("true" if view == "home") }, data: { view: view, turbo_prefetch: false } %>
+          <% end %>
+        </nav>
+      <% end %>
+    </div>
+
+    <div class="preview__screen">
+      <iframe name="theme-preview" title="Preview" src="<%= admin_theme_preview_path(@bundle.slug, view: "home") %>" sandbox="allow-same-origin"></iframe>
+    </div>
+  </section>
 </div>
 
-<div class="row">
-  <div class="main">
-    <div class="card">
-      <div class="card-head">Settings</div>
-      <div class="card-body">
-        <% if @theme.errors.any? %>
-          <div class="field" style="color:var(--danger);font-size:0.88rem">
-            <ul style="margin:0;padding-left:1.1rem">
-              <% @theme.errors.full_messages.each do |message| %>
-                <li><%= message %></li>
-              <% end %>
-            </ul>
-          </div>
-        <% end %>
-
-        <% if @bundle.settings_schema.any? %>
-          <%= form_with url: admin_theme_path(@bundle.slug), method: :patch do |form| %>
-            <% values = @theme.settings_with_defaults %>
-            <% @bundle.settings_schema.each do |setting| %>
-              <%= render "setting_field", setting: setting, value: values[setting.key] %>
-            <% end %>
-
-            <%= form.submit "Save settings", class: "btn" %>
-          <% end %>
-
-          <%= button_to "Reset to defaults", admin_theme_path(@bundle.slug), method: :patch,
-                params: { reset: "1" }, class: "btn btn-secondary btn-small",
-                form: { style: "margin-top:0.75rem" } %>
-        <% else %>
-          <p class="empty" style="margin:0">This theme declares no settings.</p>
-        <% end %>
-      </div>
-    </div>
-  </div>
-
-  <div class="side">
-    <div class="card">
-      <div class="card-head">About this theme</div>
-      <div class="card-body" style="font-size:0.86rem;line-height:1.6">
-        <p style="margin-top:0">
-          <strong><%= @bundle.name %></strong> <%= @bundle.version %><br>
-          <% if @bundle.author.present? %>
-            <%# author_url is from theme.json, and an uploaded theme is untrusted:
-                SafeUrl lets only http and https through. %>
-            <% if (author_url = KantanPress::SafeUrl.call(@bundle.author_url)) %>
-              <%= link_to @bundle.author, author_url, rel: "noopener noreferrer", target: "_blank" %>
-            <% else %>
-              <%= @bundle.author %>
-            <% end %>
-          <% end %>
-        </p>
-        <% if @bundle.description.present? %>
-          <p style="margin-bottom:0"><%= @bundle.description %></p>
-        <% end %>
-      </div>
-    </div>
-  </div>
-</div>
+<%# For the button in the form above. A form of its own, and not in the other: a
+    browser drops a form inside a form. %>
+<%= form_with url: admin_theme_path(@bundle.slug), method: :patch, id: "reset-theme" do %>
+  <%= hidden_field_tag :reset, "1", id: nil %>
+<% end %>

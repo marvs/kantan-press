@@ -1,0 +1,10 @@
+<%# Why a form was not saved. title says so in a sentence, and messages are the
+    reasons. %>
+<div class="errors" role="alert">
+  <strong><%= title %></strong>
+  <ul>
+    <% messages.each do |message| %>
+      <li><%= message %></li>
+    <% end %>
+  </ul>
+</div>

@@ -1,141 +1,91 @@
 <% content_for :title, "Settings" %>
+<% range = KantanPress::Config::POSTS_PER_PAGE_RANGE %>
 
-<div class="admin-head">
-  <h1>Settings</h1>
-</div>
+<header class="page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="page-head__note">
+      Changes take effect as soon as you save. A field left blank falls back to the server's own setting.
+    </p>
+  </div>
+</header>
 
-<div class="row">
-  <div class="main">
-    <div class="card">
-      <div class="card-head">Site</div>
-      <div class="card-body">
-        <%= form_with url: admin_settings_path, method: :patch do |form| %>
-          <div class="field">
-            <%= label_tag "settings_site_title", "Site title" %>
-            <%= text_field_tag "settings[site_title]", @settings["site_title"], id: "settings_site_title" %>
-            <p class="hint">
-              Shown by the theme in the header, the browser tab and the feed.
-              Leave blank for <span class="mono">Kantan Press</span>.
-            </p>
-          </div>
+<%= form_with url: admin_settings_path, method: :patch, scope: :settings, class: "panel sections" do |form| %>
+  <section class="section">
+    <div class="section__about">
+      <h2>Site</h2>
+      <p>The title shows on every page, in browser tabs and in the feed. The tagline shows on the home page.</p>
+    </div>
+    <div class="section__body">
+      <%= field_with_note form, :site_title, "Site title", value: @settings["site_title"] %>
+      <%= field_with_note form, :site_description, "Tagline", value: @settings["site_description"] %>
+      <%= field_with_note form, :posts_per_page, "Posts per page", value: @settings["posts_per_page"],
+            hint: "Between #{range.min} and #{range.max}.", error: @errors["posts_per_page"], inputmode: "numeric", size: 6 %>
+    </div>
+  </section>
 
-          <div class="field">
-            <%= label_tag "settings_site_description", "Tagline" %>
-            <%= text_field_tag "settings[site_description]", @settings["site_description"],
-                  id: "settings_site_description" %>
-            <p class="hint">Optional. Sits under the title on the home page.</p>
-          </div>
-
-          <div class="field">
-            <%= label_tag "settings_posts_per_page", "Posts per page" %>
-            <%= text_field_tag "settings[posts_per_page]", @settings["posts_per_page"],
-                  id: "settings_posts_per_page", inputmode: "numeric", style: "max-width:8rem" %>
-            <% if @errors["posts_per_page"] %>
-              <p class="hint" style="color:var(--danger)">
-                Posts per page <%= @errors["posts_per_page"] %>.
-              </p>
-            <% else %>
-              <p class="hint">
-                How many posts the home page lists. Between 1 and 50; blank uses
-                <%= KantanPress::Config::DEFAULT_POSTS_PER_PAGE %>.
-              </p>
-            <% end %>
-          </div>
-
-          <div class="field">
-            <%= label_tag "settings_google_analytics_id", "Google Analytics ID" %>
-            <%= text_field_tag "settings[google_analytics_id]", @settings["google_analytics_id"],
-                  id: "settings_google_analytics_id", placeholder: "G-XXXXXXXXXX", autocomplete: "off",
-                  spellcheck: false, style: "max-width:16rem" %>
-            <% if @errors["google_analytics_id"] %>
-              <p class="hint" style="color:var(--danger)">
-                Google Analytics ID <%= @errors["google_analytics_id"] %>.
-              </p>
-            <% else %>
-              <p class="hint">
-                Optional. The measurement ID of a GA4 web stream. Counts visits
-                to the public site, but not your own while you are signed in.
-              </p>
-            <% end %>
-          </div>
-
-          <div class="field">
-            <%# The hidden "0" is what an unticked box sends. Without it the key
-                would be missing and the old value would stay. %>
-            <%= hidden_field_tag "settings[publish_new_comments]", "0", id: nil %>
-            <label style="font-weight:normal">
-              <%= check_box_tag "settings[publish_new_comments]", "1", @settings["publish_new_comments"] == "1",
-                    id: "settings_publish_new_comments" %>
-              Publish new comments at once
-            </label>
-            <p class="hint">
-              Off: a new comment waits on the
-              <%= link_to "Comments", admin_comments_path %> page until you approve it.
-            </p>
-            <% unless KantanPress::Config.comments_open? %>
-              <p class="hint">
-                Posts show no comment form until
-                <span class="mono">KANTAN_TURNSTILE_SITE_KEY</span> and
-                <span class="mono">KANTAN_TURNSTILE_SECRET_KEY</span> are both set.
-              </p>
-            <% end %>
-          </div>
-
-          <%= form.submit "Save settings", class: "btn" %>
+  <section class="section">
+    <div class="section__about">
+      <h2>Comments</h2>
+      <p>Choose if you read each comment before it goes live.</p>
+    </div>
+    <div class="section__body">
+      <div>
+        <%# Rails puts a hidden "0" before the box. Without it, an unticked box
+            would send nothing and the old value would stay. %>
+        <%= form.label :publish_new_comments, class: "check" do %>
+          <%= form.check_box :publish_new_comments, { checked: @settings["publish_new_comments"] == "1" } %>
+          Publish new comments at once
+        <% end %>
+        <p class="hint">
+          Off: a new comment waits on the <%= link_to "Comments", admin_comments_path %> page until you approve it.
+        </p>
+        <% unless KantanPress::Config.comments_open? %>
+          <p class="hint">
+            Posts show no comment form until <code>KANTAN_TURNSTILE_SITE_KEY</code> and
+            <code>KANTAN_TURNSTILE_SECRET_KEY</code> are both set on the server.
+          </p>
         <% end %>
       </div>
     </div>
+  </section>
 
-    <div class="card">
-      <div class="card-head">Favicon</div>
-      <div class="card-body">
-        <%# Its own form: this one is multipart, and the settings form above
-            posts text fields only. %>
-        <div class="favicon-row">
-          <img class="favicon-preview" src="<%= @favicon&.url || "/icon.png" %>" alt="" width="48" height="48">
-          <div>
-            <% if @favicon %>
-              <p class="hint" style="margin-top:0">
-                Your own icon, shown in browser tabs and when the site is installed as an app.
-              </p>
-            <% end %>
-
-            <%= form_with url: admin_favicon_path, method: :post do |form| %>
-              <%= form.file_field :favicon, accept: "image/png,image/svg+xml" %>
-              <%= form.submit "Upload favicon", class: "btn" %>
-            <% end %>
-
-            <p class="hint">
-              PNG or SVG, up to
-              <%= Branding::FaviconUploader::MAX_BYTES / 1.kilobyte %>KB and
-              <%= Branding::FaviconUploader::MAX_PIXELS %>x<%= Branding::FaviconUploader::MAX_PIXELS %> pixels.
-              It is served at whatever size you upload — nothing is resized.
-            </p>
-
-            <% if @favicon %>
-              <%= button_to "Remove favicon", admin_favicon_path, method: :delete, class: "linkish" %>
-            <% end %>
-          </div>
-        </div>
-      </div>
+  <section class="section">
+    <div class="section__about">
+      <h2>Visitor counts</h2>
+      <p>Your own visits are not counted while you are signed in.</p>
     </div>
-  </div>
-
-  <div class="side">
-    <div class="card">
-      <div class="card-head">Where these come from</div>
-      <div class="card-body" style="font-size:0.86rem;line-height:1.6">
-        <p style="margin-top:0">
-          These are stored in the database and take effect immediately — no
-          redeploy. They override the matching
-          <span class="mono">KANTAN_*</span> environment variables, so clearing a
-          field falls back to ENV and then to the built-in default.
-        </p>
-        <p style="margin-bottom:0">
-          Storage and S3 credentials are deliberately not editable here; they
-          stay in ENV or Rails credentials.
-        </p>
-      </div>
+    <div class="section__body">
+      <%= field_with_note form, :google_analytics_id, "Google Analytics ID", value: @settings["google_analytics_id"],
+            hint: "Optional. The measurement ID of a GA4 web stream.", error: @errors["google_analytics_id"],
+            placeholder: "G-XXXXXXXXXX", autocomplete: "off", spellcheck: false, size: 22 %>
     </div>
+  </section>
+
+  <div class="sections__foot"><%= form.submit "Save settings", class: "btn" %></div>
+<% end %>
+
+<%# A form of its own: this one sends a file. %>
+<section class="panel section">
+  <div class="section__about">
+    <h2>Favicon</h2>
+    <p>The small icon in browser tabs.</p>
   </div>
-</div>
+  <div class="section__body favicon">
+    <img src="<%= @favicon&.url || "/icon.png" %>" alt="The icon in use" width="64" height="64">
+
+    <%= form_with url: admin_favicon_path do |form| %>
+      <%= field_with_note form, :favicon, "Icon file", type: :file_field, accept: "image/png,image/svg+xml", required: true,
+            hint: "PNG or SVG, up to #{Branding::FaviconUploader::MAX_BYTES / 1.kilobyte} KB and " \
+                  "#{Branding::FaviconUploader::MAX_PIXELS} × #{Branding::FaviconUploader::MAX_PIXELS} pixels. " \
+                  "It is served at the size you upload." %>
+      <div class="section__actions">
+        <%= form.submit "Upload favicon", class: "btn btn-secondary" %>
+        <%= form.button "Remove favicon", form: "remove-favicon", class: "btn btn-quiet" if @favicon %>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<%# For the button above. Inside the other form, a browser would drop it. %>
+<%= form_with url: admin_favicon_path, method: :delete, id: "remove-favicon" if @favicon %>

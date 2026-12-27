@@ -130,7 +130,8 @@
  *
  * A reader-focused layout after Raam Dev's Independent Publisher: a full-bleed
  * cover image carrying the title, PT Serif for the body, PT Sans for
- * everything else.
+ * everything else. Every page opens on a band in a deep shade of the accent,
+ * and lists sit on white panels over a ground with a trace of it.
  *
  * Values marked "settings" are written into :root by layout.liquid from the
  * theme's settings, so they are the only things the admin can change.
@@ -139,18 +140,18 @@
 /* ------------------------------------------------------------------ tokens */
 
 :root {
-  --ink: #383838;
-  --ink-strong: #333332;
-  --ink-soft: #6d6d6d;
-  --rule: #e0e0e0;
-  --bg: #ffffff;
-  --bg-soft: #f6f6f6;
+  --ink: #2c302d;
+  --ink-soft: #59615b;
+  --panel: #fff;
+  /* The edge of a text box. Darker than --rule, because it is all that shows
+     where the box is. */
+  --field: #848c86;
 
   --sans: "PT Sans", Helvetica, Arial, sans-serif;
   --serif: "PT Serif", Georgia, "Times New Roman", serif;
   --mono: Monaco, Consolas, "Andale Mono", "DejaVu Sans Mono", monospace;
 
-  /* Overridden by layout.liquid: --accent, --body-font,
+  /* Overridden by layout.liquid (settings): --accent, --body-font,
      --cover-pad, --cover-pad-md, --cover-pad-lg */
   --accent: #57ad68;
   --body-font: var(--serif);
@@ -158,10 +159,45 @@
   --cover-pad-md: 35vh;
   --cover-pad-lg: 48vh;
 
-  /* The reading column, as a content width: .wrap and .cover-meta are
-     content-box, so the horizontal padding sits outside it. Steps up on
-     desktop, matching the reference's #content-wrapper. */
+  /* Mixed from the accent below, so changing that one setting recolours the
+     site. These are what the default accent mixes to, for a browser without
+     color-mix: a var() it cannot compute would leave white text on nothing. */
+  --band: #325338;
+  --link: #3c6a45;
+  --ground: #f2f7f3;
+  --rule: #cad8cc;
+
+  /* The ring around whatever the keyboard is on. White on a dark surface. */
+  --focus: var(--link);
+
+  /* The reading column, as a content width: its horizontal padding sits
+     outside it. */
   --measure: 700px;
+}
+
+/* Towards a dark neutral rather than black, so the band stays a colour. White
+   text on it is about 8.6:1 with the default accent.
+
+   Both questions are the very syntax the first value uses. A browser that
+   passed an easier one, and then could not compute the value, would have white
+   text on no band at all. */
+@supports (color: color-mix(in oklab, red 42%, #161a18)) {
+  :root {
+    --band: color-mix(in oklab, var(--accent) 42%, #161a18);
+    --link: color-mix(in oklab, var(--accent) 58%, #161a18);
+    --ground: color-mix(in oklab, var(--accent) 6%, #fcfcfc);
+    --rule: color-mix(in oklab, var(--accent) 14%, #dcdfdc);
+  }
+}
+
+/* An owner can pick any accent, a pale yellow or white included. The two shades
+   that have text on them, or are text, never get lighter than about what the
+   default gives, so both stay readable. */
+@supports (color: oklch(from color-mix(in oklab, red 42%, #161a18) min(l, 0.42) c h)) {
+  :root {
+    --band: oklch(from color-mix(in oklab, var(--accent) 42%, #161a18) min(l, 0.42) c h);
+    --link: oklch(from color-mix(in oklab, var(--accent) 58%, #161a18) min(l, 0.5) c h);
+  }
 }
 
 /* -------------------------------------------------------------------- base */
@@ -173,26 +209,33 @@ html {
   text-size-adjust: 100%;
 }
 
+/* A column, so the footer's band ends the page however short the page is. */
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
   margin: 0;
-  background: var(--bg);
+  background: var(--ground);
   color: var(--ink);
   font-family: var(--sans);
   font-size: 1.1875rem;
   line-height: 1.55;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-a { color: var(--accent); }
-a:hover { color: var(--accent); }
+a { color: var(--link); }
+a:hover { color: var(--ink); }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 img, video, iframe { max-width: 100%; }
 img { height: auto; }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--sans);
-  color: var(--ink-strong);
   line-height: 1.2;
 }
 
@@ -207,360 +250,733 @@ h1, h2, h3, h4, h5, h6 {
   border: 0;
 }
 
-.wrap,
-.cover-meta {
+/* The lists' width. A post has its own, see "one post" below. */
+.wrap {
   box-sizing: content-box;
-  max-width: var(--measure);
+  max-width: 1120px;
   margin: 0 auto;
   padding: 0 24px;
 }
 
-/* ------------------------------------------------------------------- cover */
-
-/* The cover is a real <img> rather than a background image: the preload
-   scanner can then find it, and there is no URL interpolated into CSS. */
-
-.post-cover {
-  position: relative;
-  overflow: hidden;
-  padding: var(--cover-pad) 0 30px;
-  isolation: isolate;
+.icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
-.post-cover__image {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: -2;
-}
-
-/* Dark towards the bottom so the title stays readable over a light photo. */
-.post-cover__scrim {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(rgba(0, 0, 0, 0.1) 50%, rgba(0, 0, 0, 0.65));
-  box-shadow: 0 -1px 8px rgba(0, 0, 0, 0.2) inset;
-}
-
-.post-cover__home {
-  position: absolute;
-  top: 20px;
-  left: 20px;
-  width: 42px;
-  height: 42px;
-  border-radius: 42px;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--ink-strong);
-  font-size: 1.25rem;
-  line-height: 42px;
-  text-align: center;
+/* The comment buttons are the app's markup, so they cannot take .button. */
+.button,
+.comment-respond__open,
+.comment-form__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--band);
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
   text-decoration: none;
-  transition: box-shadow 180ms ease;
+  cursor: pointer;
 }
 
-.post-cover__home:hover,
-.post-cover__home:focus { box-shadow: 0 0 0 7px rgba(255, 255, 255, 0.17); }
+.button:hover,
+.comment-respond__open:hover,
+.comment-form__submit:hover { background: var(--link); color: #fff; }
 
-.cover-meta {
-  /* theme.js drives this on scroll; without JS it simply stays at 1. */
-  will-change: opacity;
-}
+/* -------------------------------------------------------------------- band */
 
-.cover-meta .entry-title {
-  margin: 0;
+/* The same surface at the top and bottom of every page: the bar, the home
+   page's masthead, the title of a list or of a post with no cover, and the
+   footer. */
+.band { background: var(--band); color: #fff; }
+
+.band,
+.post-cover { --focus: #fff; }
+
+.band a,
+.post-cover a { color: rgba(255, 255, 255, 0.86); text-decoration: none; }
+
+.band a:hover,
+.post-cover a:hover {
   color: #fff;
-  font-size: 2.625rem;
-  line-height: 1.1;
-  letter-spacing: -0.5px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
-.cover-meta .entry-meta,
-.cover-meta .entry-meta a {
-  color: rgba(255, 255, 255, 0.73);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.8);
+.site-bar { padding: 12px 0; }
+
+.site-bar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 40px;
 }
 
-.cover-meta .entry-meta a:hover { color: rgba(255, 255, 255, 0.95); }
-
-/* ------------------------------------------------------- header and byline */
-
-/* The masthead. A full-bleed band in a deep shade of the accent: the same
-   device as a post's cover image, so every page opens on a band whether or not
-   it has a picture. Typographic inside it — the name set large and left, the
-   tagline under it, and the categories with how much is in each.
-
-   The shade is mixed from the accent, so changing the accent setting recolours
-   the band with it. Mixed towards a dark neutral rather than black, so it stays
-   a colour. White text on it is about 8:1 with the default accent, and still
-   about 5:1 if the accent is set to white.
-
-   The hex is what the default accent mixes to, for a browser without
-   color-mix. color-mix goes straight into the declaration, not through a
-   custom property: such a browser drops a declaration it cannot parse and
-   keeps the hex, but a var() it cannot compute makes the background
-   transparent, and the white text with it invisible. */
-.site-header {
-  background: #325338;
-  background: color-mix(in oklab, var(--accent) 42%, #161a18);
-  color: #fff;
-  padding: 3.5rem 0 0;
-}
-
-/* The theme has no focus style of its own and relies on the browser's, which
-   is the accent-coloured ring — nearly invisible on the band. */
-.site-header a:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-
-/* max-width is in ch so a long site name wraps to a second line and a short
-   one stays on one — the theme cannot know where a given name wants to break. */
-
-.site-title {
+.site-bar__title,
+.site-footer__title {
   margin: 0;
-  max-width: 16ch;
-  font-size: clamp(2.6rem, 6vw, 3.6rem);
+  font-size: 1.3125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.site-bar__title a,
+.site-footer__title a { color: #fff; }
+
+.site-bar__nav,
+.site-nav,
+.site-footer__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 22px;
+  font-size: 1rem;
+}
+
+.site-bar__nav a,
+.site-nav a,
+.site-footer__nav a { padding: 8px 0; }
+
+/* Where the reader is, on a page that is in the bar itself. */
+.band [aria-current="page"] { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+
+/* A finger-sized box, pulled right so the icon itself ends at the margin. */
+.site-bar__nav .site-bar__search {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  padding: 0;
+}
+
+/* The home page's masthead. */
+.site-header { padding: 52px 0 48px; }
+
+/* Room for the newest post's panel, which is pulled up over it. */
+.site-header--overlap { padding-bottom: 172px; }
+
+.site-header__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px 48px;
+}
+
+.site-header__name { flex: 1 1 340px; min-width: 0; }
+
+.site-header__tools {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 340px;
+  gap: 14px;
+  min-width: 0;
+}
+
+.site-title,
+.page-title {
+  margin: 0;
+  font-size: clamp(2.625rem, 6vw, 3.625rem);
   font-weight: 700;
   line-height: 1.02;
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
-/* The accent is the band's own hue, so a hover cannot use it: the name dims
-   instead, as the nav links brighten. */
-.site-title a { color: #fff; text-decoration: none; }
-.site-title a:hover { color: rgba(255, 255, 255, 0.8); }
+.site-title a { color: #fff; }
 
-/* In the body face, so the line reads as the writing's voice rather than as
-   more interface under the name. */
+/* In a serif, so the line reads as the writing's voice rather than as more
+   interface under the name. */
 .site-description {
-  margin: 0.8rem 0 0;
+  margin: 14px 0 0;
   max-width: 42ch;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.84);
   font-family: var(--serif);
   font-size: 1.125rem;
   font-style: italic;
 }
 
-/* The categories close the band along its bottom edge, under a faint rule, so
-   the band ends on the way into the site rather than on empty colour. */
-.site-nav {
+/* The title of a category, a tag, a month or a search. The bar is above it. */
+.page-band { padding: 52px 0 48px; }
+
+.page-band__title {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 1.15rem;
-  margin-top: 2.25rem;
-  padding: 0.95rem 0 1.05rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
-  font-size: 0.85rem;
+  align-items: baseline;
+  gap: 4px 24px;
 }
 
-.site-nav a { color: rgba(255, 255, 255, 0.8); text-decoration: none; }
-.site-nav a:hover { color: #fff; }
+.page-count,
+.page-description { margin: 0; color: rgba(255, 255, 255, 0.84); }
 
-/* Tabular so the numbers do not jitter the words around them. */
-.site-nav__count {
-  color: rgba(255, 255, 255, 0.62);
-  font-size: 0.76rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.site-nav a:hover .site-nav__count { color: rgba(255, 255, 255, 0.75); }
+.page-description { margin-top: 14px; max-width: 60ch; }
 
 /* ------------------------------------------------------------ site search */
 
-/* A full row of its own, between the latest article and the list below it. The
-   rule underneath continues the one .post-lead draws, so the form reads as a
-   band in the column rather than as something floating between two sections. */
+/* Always on the band. The border goes round the field and its button, so the
+   two read as one control. */
 .site-search {
   display: flex;
-  gap: 0.5rem;
-  padding: 1.5rem 0;
-  border-bottom: 1px solid var(--rule);
+  border: 1px solid rgba(255, 255, 255, 0.46);
+  border-radius: 3px;
 }
 
+.page-band .site-search { max-width: 560px; margin-top: 24px; }
+
+/* color-scheme turns the browser's own parts light, the clear button among
+   them. */
 .site-search__field {
   flex: 1;
   min-width: 0;
-  padding: 0.45rem 0.7rem;
-  border: 1px solid var(--rule);
-  border-radius: 3px;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
   background: transparent;
-  color: var(--ink);
+  color: #fff;
+  color-scheme: dark;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 1rem;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
-.site-search__field::placeholder { color: var(--ink-soft); opacity: 0.75; }
+.site-search__field::placeholder { color: rgba(255, 255, 255, 0.74); opacity: 1; }
 
-.site-search__field:focus {
-  outline: none;
-  border-color: var(--accent);
+/* The ring goes round the whole control. */
+.site-search__field:focus-visible { outline: none; }
+.site-search:has(.site-search__field:focus-visible) {
+  border-color: #fff;
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 .site-search__submit {
+  display: grid;
+  place-items: center;
   flex: none;
-  padding: 0.45rem 0.9rem;
-  border: 1px solid var(--accent);
-  border-radius: 3px;
-  background: var(--accent);
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #fff;
-  font: inherit;
-  font-size: 0.85rem;
   cursor: pointer;
 }
 
-.site-search__submit:hover { filter: brightness(0.94); }
+/* ------------------------------------------------- what every list is made of */
 
-.search-count {
-  margin-bottom: 1.6rem;
+.section-title {
+  margin: 0 0 20px;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+/* A title in a list is a link that looks like a title until it is pointed at.
+   Pointing at the picture lights up the title too, since both go to the post. */
+.entry-title a { color: inherit; text-decoration: none; }
+
+.entry-title a:hover,
+:is(.post-lead, .post-card, .post-row, .next-post):has(> a[aria-hidden]:hover) .entry-title a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.entry-meta {
+  margin: 0;
   color: var(--ink-soft);
-  font-size: 0.85rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
 }
 
-/* Posts and pages keep a quiet one-line version, so the masthead does not
-   compete with the article's own title: the same band, cut down to a strip. */
-.site-header--compact { padding: 1.15rem 0; }
-.site-header--compact .site-title { font-size: 1.3rem; letter-spacing: -0.01em; max-width: none; }
+.entry-meta a { color: inherit; text-decoration: none; }
+.entry-meta a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
-/* ------------------------------------------------------------- lead post */
-
-.post-lead {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding: 2.5rem 0;
-  border-bottom: 1px solid var(--rule);
+/* The dots between the parts of a meta line. A no-break space, so a dot never
+   starts a line, and a second value with empty alternative text, so a screen
+   reader does not read it out. */
+.entry-meta > :not(:last-child)::after,
+.byline > :not(:last-child)::after {
+  content: "\00a0\00b7";
+  content: "\00a0\00b7" / "";
 }
 
-.post-lead__thumb {
-  display: block;
-  aspect-ratio: 16 / 10;
+/* In the body face and size, as the post itself. */
+.excerpt {
+  font-family: var(--body-font);
+  font-size: 1rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+/* A hand-written excerpt can have paragraphs of its own. */
+.excerpt p { margin: 0 0 0.6em; }
+.excerpt p:last-child { margin-bottom: 0; }
+
+/* Every picture in a list is cropped to a box of one shape. The images here are
+   screenshots as often as photographs, and a tall one must not decide how high
+   its row is. */
+.post-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
   overflow: hidden;
   border-radius: 3px;
-  background: var(--bg-soft);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-  transition: box-shadow 160ms ease;
+  background: var(--rule);
 }
 
-.post-lead:hover .post-lead__thumb,
-.post-lead:focus-within .post-lead__thumb { box-shadow: inset 0 0 0 1px var(--accent); }
-.post-lead:hover .entry-title a,
-.post-lead:focus-within .entry-title a { color: var(--accent); }
-
-.post-lead__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.post-lead__text { min-width: 0; }
-
-.post-lead__eyebrow {
-  margin: 0 0 0.5rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--accent);
+.post-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
+
+/* A hairline over the picture, so a white one still has an edge on a white
+   panel. */
+.post-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--edge, rgba(22, 30, 25, 0.1));
+}
+
+/* No cover: the date stands in for the picture. */
+.post-thumb--dated {
+  --edge: var(--rule);
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.75rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 28px;
+  font-size: 1rem;
+}
+
+.pagination__page { color: var(--ink-soft); }
+.pagination__links { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.empty { margin: 0; color: var(--ink-soft); }
+
+/* --------------------------------------------------------------- home page */
+
+.site-main { flex: 1 0 auto; padding-bottom: 80px; }
+
+/* The one panel with round corners and a shadow, so the newest post is clearly
+   above everything else on the page. */
+.post-lead {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: -116px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--panel);
+  box-shadow: 0 2px 8px rgba(22, 30, 25, 0.08), 0 28px 64px -20px rgba(22, 30, 25, 0.38);
+}
+
+/* Beside the text the picture takes the text's height. On a row of its own it
+   takes the ratio's. */
+.post-lead__image {
+  position: relative;
+  flex: 1 1 520px;
+  min-width: 0;
+  min-height: 260px;
+  aspect-ratio: 16 / 9;
+  background: #16181a;
+}
+
+/* From the top left, where a screenshot starts. */
+.post-lead__image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 0;
+}
+
+.post-lead__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 380px;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: clamp(24px, 4vw, 44px);
+}
+
+.post-lead__eyebrow { margin: 0; color: var(--link); font-size: 1rem; font-weight: 700; }
+.post-lead__eyebrow a { text-decoration: none; }
+.post-lead__eyebrow a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .post-lead .entry-title {
-  margin: 0 0 0.35rem;
+  margin: 0;
   font-size: clamp(1.75rem, 3.4vw, 2.35rem);
   line-height: 1.12;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
-.post-lead .entry-title a { color: var(--ink-strong); text-decoration: none; }
-.post-lead .entry-title a:hover { color: var(--accent); }
+.post-lead .excerpt { max-width: 60ch; margin: 6px 0 14px; font-size: 1.08rem; }
 
-.post-lead__excerpt {
-  font-family: var(--body-font);
-  font-size: 1.08rem;
-  line-height: 1.6;
-  margin: 0.8rem 0 0.6rem;
-}
-
-.entry-meta {
-  font-size: 0.875rem;
-  line-height: 1.65;
-  color: var(--ink-soft);
-}
-
-.entry-meta a { color: var(--ink-soft); }
-.entry-meta > * + *::before { content: " · "; opacity: 0.6; }
-
-/* The post byline. Its date and word count carry an icon rather than the dot
-   separator the other meta lines use, so the dot is cancelled here and the
-   flex gaps do the spacing instead. */
-.byline {
+/* The list beside its rail: the topics, and on the home page the tags. The rail
+   drops below the list when there is no room for both. */
+.columns {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.15rem 0.6rem;
+  align-items: flex-start;
+  gap: 56px 72px;
+  margin-top: 56px;
 }
 
-.byline > * + *::before { content: none; }
+.post-lead + .columns { margin-top: 64px; }
+.columns__main { flex: 999 1 560px; min-width: 0; }
 
-.byline__stats {
+.rail {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 264px;
+  gap: 44px;
+  min-width: 0;
+}
+
+.rail .section-title { margin-bottom: 14px; }
+
+/* auto-fill, not auto-fit: one lone card keeps its size. */
+.post-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 44px 32px;
+}
+
+.post-card { min-width: 0; }
+.post-card .post-thumb { aspect-ratio: 16 / 10; border-radius: 4px; }
+.post-card .post-thumb--dated { background: var(--panel); font-size: 2.75rem; }
+.post-card .entry-title { margin: 18px 0 4px; font-size: 1.45rem; line-height: 1.25; text-wrap: balance; }
+.post-card .excerpt { margin-top: 10px; }
+
+/* One column in the rail, and two when the rail is below the list. */
+.topics ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 0 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topics a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 12px;
+  padding: 9px 0 10px;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+/* The bar: this topic's share of the largest one. */
+.topics a::after {
+  content: "";
+  grid-column: 1 / -1;
+  height: 3px;
+  background: linear-gradient(var(--bar, var(--accent)) 0 0) 0 0 / var(--share) 100% no-repeat var(--rule);
+}
+
+.topics a:hover {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.topics a[aria-current] { --bar: var(--band); font-weight: 700; }
+
+.topics__count { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+.tag-list {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.15rem 0.9rem;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
 }
 
-.byline__stat {
+.tag-list a {
   display: inline-flex;
-  align-items: baseline;
-  gap: 0.32rem;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
 }
 
-.byline__icon {
-  width: 0.95em;
-  height: 0.95em;
-  flex: none;
-  /* An SVG has no baseline of its own, so a baseline-aligned flex item would
-     hang off the bottom of the text. Centre it against the line instead. */
-  align-self: center;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.75;
+.tag-list a:hover { border-color: var(--link); color: var(--link); }
+
+.earlier { margin-top: 72px; }
+
+/* From page two on there is no panel above them. */
+.earlier:first-child { margin-top: 56px; }
+
+/* -------------------------------------------------------------------- rows */
+
+/* A white panel of posts, one under the other. The layout of a row depends on
+   the panel's width and not the screen's, because on a wide screen a panel can
+   be narrower than on a tablet. */
+.post-rows {
+  container-type: inline-size;
+  padding: 0 clamp(16px, 3vw, 32px);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--band);
+  border-radius: 4px;
+  background: var(--panel);
 }
 
-.page-header { padding-top: 2.5rem; }
-.page-title { font-size: 2rem; margin: 0 0 0.3rem; }
-.page-description { color: var(--ink-soft); font-size: 0.95rem; margin: 0; }
+/* Narrow: a small picture beside the title, and the excerpt under both. */
+.post-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 20px;
+  padding: 20px 0;
+}
+
+.post-row + .post-row { border-top: 1px solid var(--rule); }
+.post-row .post-thumb { height: 72px; }
+.post-row .entry-title { margin: 0; font-size: 1.3125rem; line-height: 1.25; text-wrap: balance; }
+.post-row .entry-meta { margin-top: 2px; line-height: 1.4; }
+.post-row .excerpt { grid-column: 1 / -1; }
+
+/* The home page's rows put the excerpt in a third column. */
+@container (min-width: 620px) {
+  .post-row { grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.9fr); }
+  .post-row .excerpt { grid-column: auto; }
+}
+
+/* An archive's rows are for looking a post up, so they get a larger picture and
+   keep the excerpt under the title. */
+@container (min-width: 436px) {
+  .post-rows--detailed .post-row {
+    grid-template-columns: 152px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 8px 24px;
+    padding: 24px 0;
+  }
+
+  .post-rows--detailed .post-thumb { grid-row: 1 / -1; height: 95px; }
+  .post-rows--detailed .entry-title { font-size: 1.45rem; }
+  .post-rows--detailed .excerpt { grid-column: 2; }
+}
+
+.years { display: flex; flex-direction: column; gap: 40px; }
+.years + .pagination { margin-top: 40px; }
+
+/* The year stands beside its panel, or above it when there is no room. */
+.year { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 28px; }
+.year .post-rows { flex: 1 1 320px; min-width: 0; }
+
+.year__label {
+  flex: 0 0 92px;
+  margin: 14px 0 0;
+  color: var(--link);
+  font-family: var(--serif);
+  font-size: 2.25rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+/* ---------------------------------------------------------------- one post */
+
+/* The cover is a real <img> rather than a background image: the preload
+   scanner can then find it, and there is no URL interpolated into CSS. */
+.post-cover {
+  --pad: var(--cover-pad);
+  position: relative;
+  overflow: hidden;
+  padding: var(--pad) 0 30px;
+  background: #16181a;
+  color: #fff;
+  isolation: isolate;
+}
+
+.post-cover__image {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Dark enough for white text from where the text starts, which is --pad down
+   the cover, so a long title over a white screenshot stays readable. */
+.post-cover__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(rgba(0, 0, 0, 0.1) calc(var(--pad) * 0.45), rgba(0, 0, 0, 0.55) var(--pad), rgba(0, 0, 0, 0.75));
+}
+
+.cover-meta,
+.entry-header__inner,
+.entry-layout {
+  box-sizing: content-box;
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* theme.js drives the opacity on scroll; without JS it simply stays at 1. */
+.cover-meta { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); will-change: opacity; }
+
+.entry-header { padding: 52px 0 48px; }
+
+.cover-meta .entry-title,
+.entry-header .entry-title {
+  margin: 0;
+  font-size: clamp(2.625rem, 5vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+  text-wrap: balance;
+}
+
+.entry-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.entry-topics a,
+.byline a { color: #fff; }
+
+.byline { margin: 10px 0 0; color: rgba(255, 255, 255, 0.9); font-size: 1rem; }
+.byline a { text-decoration: underline; text-underline-offset: 3px; }
+
+.entry-layout { margin-top: 56px; }
+
+/* The post's own headings. theme.js fills the list and takes hidden away. Until
+   then it is invisible but keeps its place, so the text under or beside it does
+   not move. */
+.toc { margin-bottom: 32px; border-top: 3px solid var(--accent); font-size: 1rem; line-height: 1.4; }
+.toc[hidden] { display: block; visibility: hidden; }
+
+.toc summary { padding: 14px 0; font-weight: 700; cursor: pointer; }
+.toc ol { margin: 0; padding: 0; border-bottom: 1px solid var(--rule); list-style: none; }
+.toc a { display: block; padding: 8px 0; color: var(--ink); text-decoration: none; }
+
+.toc a:hover {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.toc .toc__comments a { color: var(--ink-soft); }
+
+/* A click in the list scrolls to the section and does not jump there. Only while
+   the pointer is on the list: on html alone, Chrome also animates the way to a
+   comment just posted. With the keyboard it still jumps, because Chrome drops
+   the focus before it moves the page. Reduced motion turns this off, at the end
+   of the file. */
+html:has(.toc:hover) { scroll-behavior: smooth; }
+
+.entry-tags { margin-top: 40px; }
+.entry-tags > span { margin-right: 6px; color: var(--ink-soft); }
+
+/* Under the post: what to read next, then the comments. Wider than the text, to
+   say that the post has ended. */
+.post-end {
+  box-sizing: content-box;
+  max-width: 976px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.keep-reading,
+.comments { margin-top: 72px; }
+
+/* Two columns at most, so the two posts fill the row and a lone one keeps half
+   of it. */
+.keep-reading__posts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(300px, 50% - 12px)), 1fr));
+  gap: 24px;
+}
+
+.next-post {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+.next-post .post-thumb { --edge: transparent; flex: 0 0 38%; min-height: 132px; border-radius: 0; }
+
+.next-post__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 20px 22px;
+}
+
+.next-post .entry-title { margin: 0; font-size: 1.3125rem; line-height: 1.25; text-wrap: balance; }
 
 /* ----------------------------------------------------------------- content */
-
-.site-main { padding-bottom: 4rem; }
-.post-cover + .site-main { padding-top: 2.375rem; }
-
-.entry-header { padding-top: 2.5rem; }
-.entry-header .entry-title { font-size: 2.2em; letter-spacing: -1px; margin: 0 0 0.38em; }
-.entry-header .entry-title a { color: inherit; text-decoration: none; }
-.entry-header .entry-title a:hover { color: var(--accent); }
 
 .entry-content {
   font-family: var(--body-font);
   /* Bumped to the body size at 518px — see the media queries at the end. */
   font-size: 1.063rem;
   line-height: 1.7;
-  margin-top: 1.5rem;
-  word-wrap: break-word;
 }
 
 .entry-content > :first-child { margin-top: 0; }
 .entry-content > :last-child { margin-bottom: 0; }
 
+/* scroll-margin: where a heading stops when a link jumps to it. */
 .entry-content h1, .entry-content h2, .entry-content h3,
 .entry-content h4, .entry-content h5, .entry-content h6 {
   font-family: var(--sans);
   margin: 2rem 0 0.6rem;
+  scroll-margin-top: 24px;
 }
 
 /* Imported posts use h3 for their top-level sections, often with no h2 above
@@ -574,17 +990,21 @@ h1, h2, h3, h4, h5, h6 {
 .entry-content code { font-family: var(--mono); }
 .entry-content code { font-size: 0.9em; }
 
+/* Code gets a dark panel, so a block of it stands apart from the text around
+   it. Text inside keeps the panel's colour, a link too. */
 .entry-content pre {
-  background: var(--bg-soft);
-  border: 1px solid var(--rule);
+  --focus: #fff;
+  background: #1c211e;
+  color: #e6ebe7;
   border-radius: 4px;
-  padding: 1rem;
+  padding: 1.1rem 1.25rem;
   overflow-x: auto;
   font-size: 0.85rem;
   line-height: 1.5;
 }
 
 .entry-content pre code { font-size: inherit; }
+.entry-content pre a { color: inherit; }
 
 .entry-content blockquote {
   margin: 1.5rem 0;
@@ -605,154 +1025,24 @@ h1, h2, h3, h4, h5, h6 {
 .entry-content th,
 .entry-content td { border: 1px solid var(--rule); padding: 0.5rem 0.7rem; text-align: left; }
 
-.entry-footer {
-  margin-top: 3rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--rule);
-  font-size: 0.85rem;
-  color: var(--ink-soft);
-}
-
-.entry-footer a { color: var(--ink-soft); }
-
-/* ------------------------------------------------------------ index/archive */
-
-.post-list { display: flex; flex-direction: column; gap: 2.25rem; padding-top: 2.5rem; }
-.post-lead + .post-list { padding-top: 2.25rem; }
-
-/* An entry is a card: a cropped thumbnail beside the text. Featured images here
-   are screenshots rather than photography, and at full width each one ran to
-   about a screen on its own — the list became nine viewports for ten posts.
-   Cropping to a fixed box makes the page scannable and stops a tall image from
-   deciding the row height. */
-.post-summary { display: flex; flex-direction: column; gap: 1rem; }
-
-/* Every entry carries the same plate, whether or not it has a cover.
-   The date is stamped on it either way: over a darkened photograph when there
-   is one, on tint when there is not. That is what stops an image-less post
-   reading as a hole — and without it the text edge jumps 224px between rows. */
-.post-summary__plate {
-  position: relative;
-  /* The plate is a link and now contains text, so it would otherwise pick up
-     the browser's underline in the link colour. */
-  text-decoration: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--bg-soft);
-  /* A hairline so a pale cover still has an edge against the page. */
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-  transition: box-shadow 160ms ease;
-}
-
-.post-summary__plate img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  /* Darkened so the stamp stays legible over any cover the author picks — the
-     images here run from flat illustration to near-black screenshots. */
-  filter: brightness(0.44) saturate(0.75);
-  transition: filter 260ms ease;
-}
-
-.dateline {
-  position: relative; /* above the image */
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  line-height: 1;
-  text-align: center;
-}
-
-.dateline__month {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.dateline__year {
-  font-family: var(--serif);
-  font-size: 1.75rem;
-  letter-spacing: -0.01em;
-  color: var(--ink-strong);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Over a photograph the stamp inverts. The shadow is belt and braces: the
-   darkening handles most covers, the shadow handles a blown-out sky. */
-.post-summary__plate--photo .dateline__month { color: rgba(255, 255, 255, 0.75); }
-.post-summary__plate--photo .dateline__year { color: #fff; }
-.post-summary__plate--photo .dateline { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65); }
-
-/* The row is one thing, so it answers as one thing: the cover lifts far enough
-   to be read, but not so far that white type stops being legible on it. */
-.post-summary:hover .post-summary__plate,
-.post-summary:focus-within .post-summary__plate {
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.post-summary:hover .post-summary__plate img,
-.post-summary:focus-within .post-summary__plate img {
-  filter: brightness(0.62) saturate(0.95);
-}
-
-.post-summary:hover .entry-title a,
-.post-summary:focus-within .entry-title a { color: var(--accent); }
-
-/* min-width so a long unbroken word cannot force the text column wider than
-   its share and squeeze the thumbnail. */
-.post-summary__text { min-width: 0; }
-
-.post-summary .entry-title { font-size: 1.45rem; margin: 0 0 0.25rem; line-height: 1.25; }
-.post-summary .entry-title a { color: var(--ink-strong); text-decoration: none; }
-.post-summary .entry-title a:hover { color: var(--accent); }
-
-.post-summary__excerpt {
-  font-family: var(--body-font);
-  font-size: 1rem;
-  line-height: 1.6;
-  margin: 0.6rem 0 0.5rem;
-}
-
-.more-link { font-family: var(--sans); font-size: 0.9rem; }
-
-.pagination {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 3.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--rule);
-  font-size: 0.9rem;
-}
-
-.pagination__page { color: var(--ink-soft); }
-.empty { color: var(--ink-soft); font-style: italic; }
-
 /* ---------------------------------------------------------------- comments */
 
-/* "Open thread": no boxes. Each comment is an avatar, the name and date on one
-   line, and the text under it. A reply hangs off a thin line that drops from
-   the avatar of the comment it answers and turns into the reply's avatar.
-   Every reply indents once, however deep: the thread order puts each one
-   straight after the comment it answers, so the line reads as one thread. */
+/* "Open thread": one panel, and no box round a comment. Each is an avatar, the
+   name and date on one line, and the text under it. A reply hangs off a thin
+   line that drops from the avatar of the comment it answers and turns into the
+   reply's avatar. Every reply indents once, however deep: the thread order puts
+   each one straight after the comment it answers, so the line reads as one
+   thread. */
 .comments {
   --avatar-top: 2.5rem;
   --avatar-reply: 2rem;
   --thread-x: calc(var(--avatar-top) / 2);
   --thread: var(--rule);
-  margin-top: 3.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--rule);
+  padding: clamp(20px, 4vw, 40px);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--band);
+  border-radius: 4px;
+  background: var(--panel);
 }
 
 /* The count and the "Leave a comment" button share a row. The app's form
@@ -767,7 +1057,7 @@ h1, h2, h3, h4, h5, h6 {
   gap: 0.75rem 1rem;
 }
 
-.comments__title { font-size: 1.2rem; margin: 0; }
+.comments__title { margin: 0; font-size: 1.5rem; letter-spacing: -0.01em; }
 .comments__empty { margin: 0.75rem 0 0; color: var(--ink-soft); font-size: 0.95rem; }
 
 .comment {
@@ -809,14 +1099,17 @@ h1, h2, h3, h4, h5, h6 {
   line-height: 1.3;
 }
 
-.comment__author { font-size: 0.95rem; font-weight: 700; color: var(--ink-strong); }
+.comment__author { font-size: 1.0625rem; font-weight: 700; color: var(--ink); }
 .comment__author a {
   color: inherit;
   text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
   text-underline-offset: 0.2em;
 }
-.comment__author a:hover { color: var(--accent); }
-.comment__date { font-size: 0.8rem; color: var(--ink-soft); }
+.comment__author a:hover { color: var(--link); }
+.comment__date { font-size: 0.9375rem; color: var(--ink-soft); }
+
+/* As wide as the post's own text, on a panel that is wider. */
+.comment__main { max-width: 700px; }
 
 .comment__body {
   margin-top: 0.15rem;
@@ -827,11 +1120,17 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .comment__body p { margin: 0 0 0.6rem; }
-.comment__body p:last-child { margin-bottom: 0.35rem; }
+.comment__body p:last-child { margin-bottom: 0.15rem; }
 
-.comment__reply { font-size: 0.8rem; font-weight: 700; color: var(--ink-soft); text-decoration: none; }
-.comment__reply:hover,
-.comment__reply:focus-visible { color: var(--accent); text-decoration: underline; }
+.comment__reply {
+  display: inline-block;
+  padding: 6px 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.comment__reply:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* A reply starts at the centre of its parent's avatar, where the line runs. */
 .comment.is-reply {
@@ -887,20 +1186,6 @@ h1, h2, h3, h4, h5, h6 {
    dialog opens, it shows a button and, after a submit, the thanks banner. */
 .comment-respond { display: contents; }
 
-.comment-respond__open {
-  padding: 0.45rem 0.95rem;
-  border: 1px solid var(--accent);
-  border-radius: 3px;
-  background: var(--accent);
-  color: #fff;
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.comment-respond__open:hover { filter: brightness(0.94); }
-
 /* The app renders the button hidden and its script shows it. Any display
    value beats the browser's own [hidden] rule, so restate it. */
 .comment-respond__open[hidden] { display: none; }
@@ -928,7 +1213,7 @@ h1, h2, h3, h4, h5, h6 {
   padding: 0;
   border: 0;
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--panel);
   color: var(--ink);
   box-shadow: 0 1.5rem 3rem -1rem rgb(0 0 0 / 0.35);
 }
@@ -974,7 +1259,7 @@ html:has(.comment-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
   cursor: pointer;
 }
 
-.comment-dialog__close:hover { background: var(--bg-soft); color: var(--ink-strong); }
+.comment-dialog__close:hover { background: var(--ground); color: var(--ink); }
 
 .comment-dialog__errors {
   margin: 0 0 1rem;
@@ -985,8 +1270,6 @@ html:has(.comment-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
   font-size: 0.9rem;
 }
 
-/* The fields take the search field's look, so the site has one kind of text
-   box. */
 .comment-form__field { margin-bottom: 0.9rem; }
 
 .comment-form__field label {
@@ -1001,20 +1284,22 @@ html:has(.comment-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
   box-sizing: border-box;
   width: 100%;
   padding: 0.45rem 0.7rem;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--field);
   border-radius: 3px;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 0.95rem;
+  /* An iPhone zooms the page in on a field with less than 16px. */
+  font-size: 1rem;
 }
 
 .comment-form__field textarea { resize: vertical; line-height: 1.5; }
 
 .comment-form__field input:focus,
 .comment-form__field textarea:focus {
-  outline: none;
-  border-color: var(--accent);
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+  border-color: var(--link);
 }
 
 /* Turnstile draws a fixed-size box. Hold its height, so the buttons do not
@@ -1023,21 +1308,18 @@ html:has(.comment-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 
 .comment-form__actions { display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem; }
 
-.comment-form__cancel,
-.comment-form__submit {
-  padding: 0.45rem 0.95rem;
-  border: 1px solid transparent;
+.comment-form__cancel {
+  min-height: 46px;
+  padding: 0 16px;
+  border: 0;
   border-radius: 3px;
+  background: transparent;
+  color: var(--ink-soft);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 1rem;
   cursor: pointer;
 }
-
-.comment-form__cancel { background: transparent; color: var(--ink-soft); }
-.comment-form__cancel:hover { background: var(--bg-soft); color: var(--ink-strong); }
-
-.comment-form__submit { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 700; }
-.comment-form__submit:hover { filter: brightness(0.94); }
+.comment-form__cancel:hover { background: var(--ground); color: var(--ink); }
 
 /* Narrow screens: a wider dialog with less padding, so Turnstile's 300px box
    fits on a 360px phone. */
@@ -1048,15 +1330,19 @@ html:has(.comment-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 
 /* ------------------------------------------------------------------ footer */
 
-.site-footer {
-  border-top: 1px solid var(--rule);
-  padding: 1.75rem 0;
-  text-align: center;
-  color: var(--ink-soft);
-  font-size: 0.85rem;
+.site-footer { padding: 40px 0; font-size: 1rem; }
+
+.site-footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px 40px;
 }
 
-.site-footer a { color: var(--ink-soft); }
+.site-footer__credit { margin: 0; color: rgba(255, 255, 255, 0.84); }
+.site-footer__credit a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+
 /* --- WordPress block classes ---------------------------------------------
    Imported content carries WordPress's own block and alignment classes.
    WordPress ships these styles as part of its themes, so a post rendered
@@ -1090,12 +1376,9 @@ html:has(.comment-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 /* Floats must not escape the article. */
 .entry-content::after { content: ""; display: table; clear: both; }
 
+/* The text's own width. A wider picture would run under the list beside it. */
 .entry-content .alignwide,
-.entry-content .alignfull {
-  max-width: min(100vw, 58rem);
-  margin-left: 50%;
-  transform: translateX(-50%);
-}
+.entry-content .alignfull { width: 100%; }
 
 /* Images */
 .entry-content .wp-block-image { margin: 2rem 0; }
@@ -1106,14 +1389,6 @@ html:has(.comment-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 /* Preformatted and code — by far the most common blocks in this content. */
 .entry-content .wp-block-preformatted,
 .entry-content .wp-block-code {
-  background: var(--bg-soft);
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  padding: 1rem;
-  overflow-x: auto;
-  font-family: var(--mono);
-  font-size: 0.85rem;
-  line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -1156,7 +1431,7 @@ html:has(.comment-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .entry-content .wp-block-table table { width: 100%; border-collapse: collapse; }
 
 .entry-content .wp-block-table.is-style-stripes tbody tr:nth-child(odd) {
-  background: var(--bg-soft);
+  background: var(--panel);
 }
 
 .entry-content .wp-block-table.is-style-stripes td,
@@ -1192,57 +1467,69 @@ html:has(.comment-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 
 /* -------------------------------------------------------------- responsive */
 
-/* Mobile first: everything above is the small-screen layout. These are the
-   breakpoints Independent Publisher uses, kept so the type scale changes at
-   the same places. */
+/* Mobile first: everything above is the small-screen layout, and the lists
+   wrap by themselves. */
+
+@media (max-width: 639px) {
+  /* The bar keeps the name and the search icon. The footer has the pages. */
+  .site-bar__nav a:not(.site-bar__search) { display: none; }
+
+  /* Under the site's name here, so as wide as the panel below it. */
+  .site-header__tools { flex-basis: 100%; }
+
+  /* An old export's table has no <figure> to scroll in, so it scrolls by itself.
+     A wide one made the whole page wider than the screen. */
+  .entry-content > table { display: block; overflow-x: auto; }
+}
 
 @media (min-width: 518px) {
-  .cover-meta .entry-title { font-size: 3rem; }
-  .entry-header .entry-title { font-size: 2.5em; }
-
   /* Body copy steps up from 1.063rem to the base 1.1875rem. Small screens get
      the smaller size so a long word still fits; everything else reads at 19px. */
   .entry-content { font-size: inherit; }
 }
 
-/* The plate earns its place by keeping the left column aligned. Below the
-   side-by-side breakpoint there is no column to align, so a full-width box
-   holding two words is just a hole — and the date is in the meta line anyway.
-   A plate with a cover still shows: that is the post's own content. */
-@media (max-width: 639px) {
-  .post-summary__plate:not(.post-summary__plate--photo) { display: none; }
-
-  /* The date and word count drop to a row of their own under the category.
-     flex-basis rather than a break element, so the wide layout needs no undo. */
-  .byline__stats { flex-basis: 100%; }
-}
-
-@media (min-width: 640px) {
-  .post-lead { flex-direction: row; align-items: flex-start; gap: 2rem; }
-  .post-lead__thumb { flex: 0 0 44%; }
-  .post-lead__text { flex: 1; }
-
-  /* flex-start, or the thumbnail stretches to the row height and the declared
-     aspect ratio stops meaning anything — rows end up with different-sized
-     crops depending on how long their excerpt happens to be. */
-  .post-summary { flex-direction: row; align-items: flex-start; gap: 1.5rem; }
-  .post-summary__plate { flex: 0 0 200px; }
-  .post-summary__text { flex: 1; }
-}
-
 @media (min-width: 783px) {
-  .post-cover { padding: var(--cover-pad-md) 0 30px; }
-  .wrap, .cover-meta { padding: 0 40px; }
+  .post-cover { --pad: var(--cover-pad-md); }
+}
+
+/* The list moves beside the text and stays in view. theme.js opens it at this
+   same width. The title over them starts where the list does. */
+@media (min-width: 860px) {
+  .post--sections { --measure: 976px; }
+
+  .post--sections .entry-layout {
+    display: grid;
+    grid-template-columns: minmax(200px, 1fr) minmax(0, 700px);
+    align-items: start;
+    column-gap: 72px;
+  }
+
+  .toc {
+    position: sticky;
+    top: 24px;
+    max-height: calc(100vh - 48px);
+    margin: 0;
+    overflow-y: auto;
+  }
+
+  /* A heading here, not a switch: the list is always open. */
+  .toc summary { padding-bottom: 6px; list-style: none; pointer-events: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc ol { border: 0; }
+
+  /* Inside, because the list scrolls and would cut a ring off at its edge. */
+  .toc a:focus-visible { outline-offset: -2px; }
 }
 
 @media (min-width: 992px) {
-  .post-cover { padding: var(--cover-pad-lg) 0 30px; }
+  .post-cover { --pad: var(--cover-pad-lg); }
+}
 
-  /* The reading column widens on desktop. The reference reaches this by way of
-     a 1080px wrapper with 40px of padding; this theme carries no sidebar, so
-     the title over the cover stays on the same measure as the body and the two
-     line up. */
-  :root { --measure: 1000px; }
+/* Nothing will fill the list, so it does not keep a place. */
+@media (scripting: none) {
+  .toc[hidden] { display: none; }
+  .post--sections { --measure: 700px; }
+  .post--sections .entry-layout { display: block; }
 }
 
 /* A cover is a decorative fade; someone who has asked for less motion should

@@ -1,4 +1,6 @@
 class ArchivesController < ApplicationController
+  include PostListing
+
   allow_unauthenticated_access
 
   # Serves WordPress's /YYYY/MM/ sidebar archive links.
@@ -10,15 +12,18 @@ class ArchivesController < ApplicationController
     redirect_to_canonical_path(archive_path(archive_params))
     return if performed?
 
-    @posts = Post.live.type_post.in_month(@year, @month).newest_first
-                .includes(:author, :categories, :featured_media_item)
+    list_posts(Post.live.type_post.in_month(@year, @month).newest_first) do |page|
+      archive_path(archive_params.merge(page: page))
+    end
 
     render_themed("archive", fallback: :show,
                   page: Themes::Drops::PageDrop.new(title: "#{Date::MONTHNAMES[@month]} #{@year}",
-                                                    canonical_url: archive_url(archive_params)),
+                                                    canonical_url: archive_url(archive_params.merge(page: page_param))),
                   posts: post_drops(@posts),
+                  pagination: @pagination,
                   archive: Themes::Drops::ArchiveDrop.new(title: "#{Date::MONTHNAMES[@month]} #{@year}",
-                                                          kind: "month", year: @year, month: @month))
+                                                          kind: "month", year: @year, month: @month,
+                                                          total_count: @total_count))
   end
 
   private

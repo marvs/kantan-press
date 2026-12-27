@@ -1,9 +1,20 @@
 module Admin
   class MediaItemsController < BaseController
+    include Paging
+
+    PER_PAGE = 40
+
     def index
-      @media_items = MediaItem.recent
-      @media_items = @media_items.where(status: params[:status]) if MediaItem.statuses.key?(params[:status])
+      @status = params[:status].to_s.presence_in(MediaItem.statuses.keys)
       @counts = MediaItem.group(:status).count
+
+      scope = @status ? MediaItem.where(status: @status) : MediaItem.all
+      @media_items = rows_of_page(scope.recent, PER_PAGE)
+      redirect_past_the_end
+    end
+
+    def show
+      @media_item = MediaItem.find(params[:id])
     end
 
     # Called by the block editor's image block. Returns the shape Gutenberg's
@@ -33,7 +44,7 @@ module Admin
       ObjectStore.current.delete(media_item.key) if media_item.stored?
       media_item.destroy
 
-      redirect_to admin_media_items_path, notice: "Media deleted."
+      redirect_to admin_media_items_path(page_params.compact_blank), notice: "#{media_item.filename} deleted."
     end
 
     def retry_fetch
@@ -41,7 +52,7 @@ module Admin
       media_item.update(status: :pending, fetch_error: nil)
       Wordpress::FetchMediaJob.perform_later(media_item.id)
 
-      redirect_back fallback_location: admin_media_items_path, notice: "Re-queued #{media_item.filename}."
+      redirect_back fallback_location: admin_media_item_path(media_item), notice: "Retrying the download of #{media_item.filename}."
     end
 
     def retry_all_failed
@@ -52,7 +63,10 @@ module Admin
         Wordpress::FetchMediaJob.perform_later(item.id)
       end
 
-      redirect_to admin_media_items_path, notice: "Re-queued #{count} image(s)."
+      redirect_to admin_media_items_path, notice: "Retrying #{helpers.pluralize(count, "download")}."
     end
+
+    private
+      def list_path(page) = admin_media_items_path(status: @status, page: page_param(page))
   end
 end

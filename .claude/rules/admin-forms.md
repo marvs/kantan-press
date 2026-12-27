@@ -10,7 +10,8 @@ paths:
 # Forms in the admin
 
 The post form is the worked example: `admin/posts/_form.html.erb` and
-`Admin::PostPreviewsController`. `.kantan-dev/docs/20261222_post_preview.md` explains it.
+`Admin::PostPreviewsController`. `.kantan-dev/docs/20261222_post_preview.md` explains it,
+and `20261227_independent_redesign.md` ("Follow-up 2") its layout.
 
 - **Never put `button_to` or `form_with` inside another form.** The browser drops the
   inner `<form>` tag and gives its hidden fields to the outer form. The outer form then
@@ -27,9 +28,9 @@ The post form is the worked example: `admin/posts/_form.html.erb` and
   the button `name="_method"` with its own verb, or the form's `patch` goes with it.
   `admin/posts/_preview_button.html.erb`.
 - **The first submit button in the HTML is the one that Enter presses.** Keep Save first,
-  and set the visible order with CSS `order`. `.post-toolbar__save`.
+  and set the visible order with CSS `order`. `.editor-bar__save`.
 - **To show a record with unsaved changes, build a new record. Never assign to the saved
-  one.** On a saved record, `category_ids=` and `tags <<` write at once, without `save`.
+  one.** On a saved record, `category_ids=` and `tags=` write at once, without `save`.
   Mark the new record `readonly!`, and test it with a snapshot of every table.
   `Posts::BuildPreview`.
 - **Save a form that sets associations inside one transaction, and roll it back when the
@@ -38,8 +39,29 @@ The post form is the worked example: `admin/posts/_form.html.erb` and
   Test that a refusal changes nothing. `Posts::Save`.
 - **A script that sets up the form listens for `DOMContentLoaded`, `turbo:load` and
   `turbo:render`.** After a refused save (422), Turbo fires only `turbo:render`. Without
-  it, the form comes back with no editor and a drawer that does not open. Guard against a
-  second setup. `app/javascript/block_editor.js`.
+  it, the form comes back with no editor and a settings panel that does not open. Guard
+  against a second setup with a property (`form.isWired`), not an attribute: Turbo's copy of
+  the page keeps attributes and loses listeners. `app/javascript/post_form.js`.
 - **An action that answers with the HTML it receives keeps the sign-in and the CSRF check,
   and never renders from a GET.** Without them, another site can run a script as the
   admin. `Admin::PostPreviewsController`.
+- **After a refused save, what the page says of the record comes from the database.** The
+  record in memory holds what was typed. The status, "View" and the delete question read
+  `Post#as_saved`.
+- **A text field that holds a list gives the same list back when nobody changed it.** An
+  imported tag can have a comma in its name, and a save would split it. Compare the line
+  with the record's own line first. `Post#tags_named`.
+- **A form with no record behind it gets its fields from `field_with_note`:** the name, the
+  field, and one line that is the hint or the error, joined with `aria-describedby`. Group
+  them in a `.section`. The reasons for a refused save go in `admin/shared/_errors`.
+- **Show an error from a service with `as_sentence`.** A service words it as Rails does, with
+  no capital and no full stop. The method keeps the case of a file name.
+- **Write admin CSS for classes, never for a bare element.** The block editor is on these
+  pages too. The layout loads `admin.css` last, after the editor's own stylesheets.
+- **The vendored block editor leaves out parts of WordPress:** `content.css`, the list of
+  notices, the oEmbed address. Something odd in the editor is often a missing rule. See if
+  the last commit does the same, then add the rule at the end of `admin.css`. Say an error
+  with `window.alert`. The Spacer once covered every block after it.
+- **A notice after leaving the editor needs `flash.keep`.** Turbo fetches the next page,
+  finds other stylesheets, and loads it again in full.
+  `Admin::PostsController#keep_notice_after_the_editor`.

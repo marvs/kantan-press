@@ -1,0 +1,74 @@
+<%# Everything about a post but its text. The panel stands beside the writing, or
+    opens over it on a narrow screen: see .post-settings in admin.css. A field in
+    a closed panel is sent with the form all the same.
+
+    Locals: form, post. %>
+<aside class="post-settings" id="post-settings" aria-label="Post settings" tabindex="-1" data-post-settings>
+  <section class="post-settings__part">
+    <h2>Publishing</h2>
+
+    <div class="side-by-side">
+      <div class="field">
+        <%= form.label :status %>
+        <%= form.select :status, Post.statuses.keys.map { |status| [ status.humanize, status ] }, {}, class: "control" %>
+      </div>
+      <div class="field">
+        <%= form.label :post_type, "Type" %>
+        <%= form.select :post_type, Post.post_types.keys.map { |type| [ type.humanize, type ] }, {}, class: "control" %>
+      </div>
+    </div>
+
+    <div class="field">
+      <%= form.label :published_at, "Publish date" %>
+      <%= form.datetime_field :published_at, class: "control" %>
+    </div>
+
+    <div class="field">
+      <%= form.label :slug %>
+      <%= form.text_field :slug, class: "control", autocomplete: "off", aria: { describedby: "post_slug_hint" } %>
+      <p class="hint" id="post_slug_hint">
+        <%= post.persisted? ? "Changing this breaks existing links unless you add a redirect." : "Left blank, it is made from the title." %>
+      </p>
+    </div>
+  </section>
+
+  <%= render "admin/posts/image", form: form, post: post %>
+
+  <section class="post-settings__part">
+    <h2>Topics and tags</h2>
+
+    <% topics = Category.alphabetical %>
+    <% if topics.any? %>
+      <fieldset class="topics">
+        <legend class="visually-hidden">Topics</legend>
+        <%= form.collection_check_boxes :category_ids, topics, :id, :name do |topic| %>
+          <%= topic.label { topic.check_box + topic.text } %>
+        <% end %>
+      </fieldset>
+    <% else %>
+      <p class="hint">No topics yet.</p>
+    <% end %>
+
+    <%# The names, so that nobody has to remember if it was "LLM" or "LLMs". %>
+    <% in_use = Tag.in_use.limit(20).pluck(:name) %>
+    <div class="field">
+      <%= label_tag "post_tag_names", "Tags, separated by commas" %>
+      <%= text_field_tag "post[tag_names]", @typed_tags || post.tag_names, id: "post_tag_names", class: "control",
+            autocomplete: "off", aria: { describedby: ("post_tag_names_hint" if in_use.any?) } %>
+      <% if in_use.any? %>
+        <p class="hint" id="post_tag_names_hint">In use: <%= in_use.join(", ") %></p>
+      <% end %>
+    </div>
+  </section>
+
+  <section class="post-settings__part">
+    <h2><%= form.label :excerpt %></h2>
+    <%= form.text_area :excerpt, rows: 3, placeholder: "Left blank, the body is trimmed instead.", class: "control excerpt-field" %>
+
+    <% if post.persisted? %>
+      <%# Submits the form at the end of _form.html.erb, by id. Never button_to
+          here: see the note on that form. %>
+      <%= button_tag "Delete post", type: "submit", form: "delete-post", class: "text-button is-danger" %>
+    <% end %>
+  </section>
+</aside>

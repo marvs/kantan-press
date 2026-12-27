@@ -27,6 +27,41 @@ RSpec.describe Themes::Setting do
     end
   end
 
+  # Swatches: colours the theme suggests. Any other colour is still allowed.
+  describe "the options of a colour" do
+    let(:swatches) do
+      setting(key: "accent", type: "color", default: "#57ad68", options: [ { value: "#57AD68", label: "Green" }, "#3f7fc4" ])
+    end
+
+    it "are named colours, in the form a saved colour has" do
+      expect(swatches.options.map(&:to_a)).to eq([ [ "#57ad68", "Green" ], [ "#3f7fc4", "#3f7fc4" ] ])
+      expect(swatches.errors).to be_empty
+    end
+
+    it "do not limit the colour" do
+      expect(swatches.valid_value?("#000000")).to be(true)
+    end
+
+    it "must be colours themselves, because they go into the admin's own CSS" do
+      errors = setting(key: "accent", type: "color", default: "#57ad68", options: [ "red; } body { display: none" ]).errors
+
+      expect(errors).to include(/accent: option "red; } body { display: none" must be a #rrggbb colour/)
+    end
+  end
+
+  describe "#preview" do
+    it "is the page that shows the setting, home or post" do
+      expect(setting(key: "cover", type: "boolean", preview: "post").preview).to eq("post")
+      expect(setting(key: "cover", type: "boolean", preview: "home").preview).to eq("home")
+    end
+
+    # Not an error: a theme can be written for a later version of the app.
+    it "is nothing for a page it does not know" do
+      expect(setting(key: "cover", type: "boolean", preview: "archive").preview).to be_nil
+      expect(setting(key: "cover", type: "boolean").preview).to be_nil
+    end
+  end
+
   describe "#default" do
     it "normalizes a colour to lower case" do
       expect(color.default).to eq("#1d4ed8")

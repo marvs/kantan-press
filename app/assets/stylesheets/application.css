@@ -7,7 +7,6 @@
   --accent: #1d4ed8;
   --danger: #b42318;
   --ok: #067647;
-  --warn: #b54708;
   --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -30,83 +29,13 @@ a { color: var(--accent); }
 /* The pages the app renders itself: sign-in, the password screens, and the
    views that stand in when a theme raises.
    
-   Everything from here to the auth block is a deliberate duplicate of the
-   shipped Independent theme, so these pages read as the same site as the themed
-   home page. It cannot be shared: the theme is Liquid served from its own asset
-   route, and the login form must never render through third-party template
-   code. Scoped to body.site so the admin keeps its own palette. */
-
-@font-face {
-  font-family: 'PT Sans';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("pt-sans-400-normal-latin.woff2") format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'PT Sans';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("pt-sans-400-normal-latin-ext.woff2") format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'PT Sans';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("pt-sans-700-normal-latin.woff2") format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'PT Sans';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("pt-sans-700-normal-latin-ext.woff2") format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'PT Serif';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("pt-serif-400-normal-latin.woff2") format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'PT Serif';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("pt-serif-400-normal-latin-ext.woff2") format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'PT Serif';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("pt-serif-700-normal-latin.woff2") format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'PT Serif';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("pt-serif-700-normal-latin-ext.woff2") format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
+   The fonts, the type sizes, the reading column and the accent from here to the
+   auth block are a deliberate duplicate of the shipped Independent theme, so
+   these pages read as the same site as the themed home page. Its band, panels
+   and lists are left out: this is the plain version. None of it can be shared:
+   the theme is Liquid served from its own asset route, and the login form must
+   never render through third-party template code. The admin loads none of this:
+   its stylesheet is admin.css. */
 
 body.site {
   --ink: #383838;
@@ -231,10 +160,12 @@ body.site .site-footer a { color: var(--ink-soft); }
 
 /* Imported WordPress block markup renders inside here. Block delimiters are
    HTML comments, so the stored content needs no transformation at all. */
+/* A long web address breaks, or it would make the page wider than a phone. */
 .post-body {
   font-family: var(--serif);
   font-size: 1.08rem;
   line-height: 1.75;
+  overflow-wrap: break-word;
 }
 
 .post-body img,
@@ -362,6 +293,11 @@ body.site .site-footer a { color: var(--ink-soft); }
 .post-body .wp-block-table { margin: 2rem 0; }
 .post-body figure.wp-block-table { overflow-x: auto; }
 
+/* Without a <figure> to scroll in, a wide one scrolls by itself. */
+@media (max-width: 639px) {
+  .post-body > table { display: block; overflow-x: auto; }
+}
+
 .post-body table.wp-block-table,
 .post-body .wp-block-table table { width: 100%; border-collapse: collapse; }
 
@@ -402,10 +338,10 @@ body.site .site-footer a { color: var(--ink-soft); }
 
 .post-footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); font-size: 0.85rem; }
 
-/* Comments: a copy of the Independent theme's "open thread" rules (see
-   themes/independent/assets/theme.css for why each one is there). Prefixed
-   with .comments where a global rule further down (button, input[type=submit],
-   input[type=text], textarea) would otherwise win: those are the admin's. */
+/* Comments: the Independent theme's "open thread" layout without its panel (see
+   themes/independent/assets/theme.css for why each rule is there). Prefixed
+   with .comments where a plain control rule at the end of this file (button,
+   input[type=submit], input[type=text], textarea) would otherwise win. */
 .comments {
   --avatar-top: 2.5rem;
   --avatar-reply: 2rem;
@@ -566,8 +502,6 @@ html:has(.comment-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .comment-form__field { margin-bottom: 0.9rem; }
 .comment-form__field label { display: block; font-size: 0.85rem; color: var(--ink-soft); margin-bottom: 0.25rem; }
 
-/* The shared field rules set a textarea in mono for the admin, where it holds
-   markup. Here it holds prose. */
 .comments .comment-form__field input,
 .comments .comment-form__field textarea {
   padding: 0.45rem 0.7rem;
@@ -701,93 +635,11 @@ body.site .flash {
   white-space: nowrap;
 }
 
-/* ----------------------------------------------------------------- admin */
+/* ---------------------------------------------------------------- controls */
 
-body.admin { background: var(--bg-soft); }
-
-.admin-bar {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  background: var(--ink);
-  color: #fff;
-  padding: 0 1.25rem;
-  height: 52px;
-}
-
-.admin-brand { color: #fff; font-weight: 600; text-decoration: none; }
-.admin-nav { display: flex; gap: 1.1rem; flex: 1; font-size: 0.9rem; }
-/* nowrap keeps the held badge on the Comments link's line. */
-.admin-nav a { color: #c6cbd4; text-decoration: none; padding: 0.2rem 0; white-space: nowrap; }
-.admin-nav a:hover, .admin-nav a.active { color: #fff; border-bottom: 2px solid #fff; }
-.admin-account { display: flex; align-items: center; gap: 1rem; font-size: 0.85rem; }
-.admin-account a { color: #c6cbd4; text-decoration: none; }
-
-.admin-main { max-width: 68rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-
-.admin-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; gap: 1rem; }
-.admin-head h1 { font-size: 1.4rem; margin: 0; }
-
-.card { background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
-.card + .card { margin-top: 1.25rem; }
-.card-head { padding: 0.85rem 1.1rem; border-bottom: 1px solid var(--rule); font-weight: 600; font-size: 0.9rem; }
-.card-body { padding: 1.1rem; }
-
-table.index { width: 100%; border-collapse: collapse; background: #fff; font-size: 0.9rem; }
-table.index th, table.index td { text-align: left; padding: 0.7rem 1rem; border-bottom: 1px solid var(--rule); vertical-align: middle; }
-table.index th { background: var(--bg-soft); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
-table.index tr:last-child td { border-bottom: 0; }
-table.index td.numeric { text-align: right; font-variant-numeric: tabular-nums; }
-table.index .muted { color: var(--ink-soft); font-size: 0.85em; }
-
-.pill { display: inline-block; padding: 0.12rem 0.5rem; border-radius: 999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
-.pill-published, .pill-stored, .pill-completed { background: #ddf3e4; color: var(--ok); }
-.pill-draft, .pill-pending { background: #eef0f3; color: var(--ink-soft); }
-.pill-failed { background: #fee4e2; color: var(--danger); }
-.pill-running { background: #fef0c7; color: var(--warn); }
-
-.filters { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 1rem; font-size: 0.85rem; flex-wrap: wrap; }
-.filters a { color: var(--ink-soft); text-decoration: none; padding: 0.25rem 0.6rem; border-radius: 4px; border: 1px solid var(--rule); background: #fff; }
-.filters a.active { background: var(--ink); color: #fff; border-color: var(--ink); }
-
-/* The held count on the Comments link. Amber, as for a job that waits; dark
-   text, because the bar behind it is dark. */
-.nav-badge {
-  display: inline-block;
-  min-width: 1.2rem;
-  margin-left: 0.1rem;
-  padding: 0 0.35rem;
-  border-radius: 999px;
-  background: #f5b83d;
-  color: var(--ink);
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.2rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-/* A trashed reply sits under the comment it answers. That comment's Restore
-   and Delete forever act on it too. The arrow is decoration: the row says
-   "Reply" in words. The second content line gives it empty alt text; a
-   browser that cannot read that line keeps the first. */
-table.index tr.is-reply td:first-child { position: relative; padding-left: 2.25rem; }
-table.index tr.is-reply td:first-child::before {
-  content: "\21B3";
-  content: "\21B3" / "";
-  position: absolute;
-  left: 1rem;
-  color: var(--ink-soft);
-}
-
-.admin-main .pagination { margin-top: 1.25rem; }
-
-.field { margin-bottom: 1.1rem; }
-.field label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.3rem; }
-.field .hint { font-size: 0.78rem; color: var(--ink-soft); margin-top: 0.25rem; }
-.field .field-error { font-size: 0.78rem; color: var(--danger); margin-top: 0.25rem; }
-
-input[type=text], input[type=search], input[type=email], input[type=password], input[type=datetime-local], input[type=file], select, textarea {
+/* The plain field and button every page above starts from. The search field and
+   its button have nothing more. */
+input[type=text], input[type=search], input[type=email], input[type=password], textarea {
   width: 100%;
   padding: 0.5rem 0.65rem;
   border: 1px solid #c8ccd3;
@@ -797,350 +649,9 @@ input[type=text], input[type=search], input[type=email], input[type=password], i
   background: #fff;
 }
 
-textarea { font-family: var(--mono); font-size: 0.85rem; line-height: 1.55; resize: vertical; }
-textarea.content-editor { min-height: 30rem; }
+textarea { resize: vertical; }
 
-/* --- block editor ---------------------------------------------------------
-   wp.attachEditor hides the textarea and inserts .editor right after it. These
-   rules only handle placement; the vendored bundle ships its own chrome. */
-
-.block-editor-placeholder {
-  border: 1px solid #c8ccd3;
-  border-radius: 4px;
-  background: #fff;
-  padding: 2rem 1.25rem;
-  color: var(--ink-soft);
-  font-size: 0.9rem;
-}
-
-.field .editor {
-  border: 1px solid #c8ccd3;
-  border-radius: 4px;
-  background: #fff;
-  min-height: 34rem;
-  overflow: visible;
-}
-
-.field .editor .editor-styles-wrapper {
-  font-family: var(--serif);
-  font-size: 1.02rem;
-  line-height: 1.7;
-}
-
-/* Centre the document column. Scoped to the root container on purpose:
-   Gutenberg puts block-list__layout on nested containers too — including every
-   list item — so an unscoped rule pads each bullet by 24/48px. */
-.field .editor .block-editor-block-list__layout.is-root-container {
-  max-width: 46rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
-}
-
-.field .editor .block-editor-writing-flow { min-height: 26rem; }
-
-/* The embed placeholder links to wordpress.org documentation, which is not
-   where a Kantan Press author should be sent. The URL is hardcoded in the
-   vendored bundle, so hiding it is the only lever short of rebuilding. */
-.field .editor .wp-block-embed__learn-more { display: none; }
-
-/* The vendored bundle ships no layout rules for its own header regions, so the
-   toolbar and the settings buttons stack at the left instead of forming a row.
-   These six rules are the whole fix. */
-.field .editor .editor-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.25rem 0.5rem;
-  border-bottom: 1px solid var(--rule);
-  min-height: 3rem;
-}
-
-.field .editor .editor-header__toolbar,
-.field .editor .editor-header__settings {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.field .editor .editor-header__settings { margin-left: auto; }
-
-/* On large viewports the library always docks a block toolbar in the header,
-   even when the contextual (floating) toolbar is active — so selecting a block
-   shows two identical toolbars plus a chevron toggling the redundant one.
-   Hide the header copy, but only while the docked mode is off, so turning on
-   "Top toolbar" from the options menu still works. */
-.field .editor .iso-editor:not(.has-fixed-toolbar) .editor-collapsible-block-toolbar,
-.field .editor .iso-editor:not(.has-fixed-toolbar) .edit-post-header__block-tools-toggle {
-  display: none;
-}
-
-/* Gutenberg sizes popovers to min-content, which suits menus but shrinks the
-   block settings to their longest word. Those controls are designed for the
-   280px sidebar WordPress docks them in, so give the popover that width. */
-.field .editor .iso-inspector .components-popover__content {
-  width: 280px;
-  max-width: calc(100vw - 2rem);
-}
-
-/* The bundle clears the background of any popover button on hover, focus and
-   press, including one that is switched on. That one's icon is white, so it
-   vanished. Limited to the block settings: toolbar buttons paint their pressed
-   state on ::before and must keep a transparent background. */
-.field .editor .iso-inspector .components-button.is-pressed {
-  background-color: #1e1e1e;
-}
-
-/* Gutenberg treats each list item as its own block, so the editor's default
-   block spacing lands between bullets and the list sprawls. Only the list as a
-   whole should carry that gap. */
-.field .editor li.block-editor-block-list__block {
-  margin-top: 0;
-  margin-bottom: 0;
-}
-
-.field .editor ul.block-editor-block-list__block,
-.field .editor ol.block-editor-block-list__block { padding-left: 1.5rem; }
-
-/* --- post editor layout ---------------------------------------------------
-   The article gets the whole width while writing; settings live in a drawer
-   behind a handle on the right edge. Saving never requires opening it — the
-   toolbar keeps its own Save — and the drawer stays inside the <form>, only
-   its position is fixed, so every field still submits. */
-
-.admin-main-wide { max-width: 78rem; }
-
-.post-editor__main { min-width: 0; }
-
-.post-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.9rem 0 1rem;
-  margin-bottom: 0.5rem;
-  background: var(--bg-soft);
-  border-bottom: 1px solid var(--rule);
-}
-
-.post-toolbar h1 { font-size: 1.4rem; margin: 0; }
-/* Wraps on a phone, where four buttons in a row would put Save off the screen. */
-.post-toolbar__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem; }
-
-/* Shown last, but first of the submit buttons in the HTML: Enter in the title
-   field presses the first one, and that has to be Save rather than Preview. */
-.post-toolbar__save { order: 1; }
-
-.btn-block { width: 100%; }
-
-/* The handle. Deliberately quiet: a faint gear at the edge that recedes while
-   writing and only resolves on hover or keyboard focus. It shifts left with
-   the drawer so it reads as the grip rather than a floating control. */
-.settings-handle {
-  position: fixed;
-  top: 50%;
-  right: 0;
-  transform: translateY(-50%);
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 3.25rem;
-  padding: 0;
-  border: 1px solid var(--rule);
-  border-right: 0;
-  border-radius: 6px 0 0 6px;
-  background: #fff;
-  color: var(--ink);
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.07);
-  opacity: 0.72;
-  cursor: pointer;
-  transition: right 0.22s ease, opacity 0.15s ease, box-shadow 0.15s ease;
-}
-
-.settings-handle:hover,
-.settings-handle:focus-visible,
-.settings-handle[aria-expanded="true"] {
-  opacity: 1;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-}
-
-.settings-handle__icon { font-size: 1.5rem; line-height: 1; }
-
-/* Kept for screen readers; the gear alone carries it visually. */
-.settings-handle__label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.settings-handle[aria-expanded="true"] { right: 23rem; }
-
-.settings-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 23rem;
-  max-width: 100vw;
-  z-index: 35;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-soft);
-  border-left: 1px solid var(--rule);
-  box-shadow: -4px 0 18px rgba(0, 0, 0, 0.08);
-  transform: translateX(100%);
-  visibility: hidden;
-  transition: transform 0.22s ease, visibility 0.22s;
-}
-
-/* Deliberately not modal: no dimming overlay, so the article stays readable
-   and editable while a setting is changed. */
-.settings-drawer.is-open { transform: translateX(0); visibility: visible; }
-
-.settings-drawer__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.9rem 1rem;
-  background: #fff;
-  border-bottom: 1px solid var(--rule);
-}
-
-.settings-drawer__close {
-  background: none;
-  border: 0;
-  color: var(--ink-soft);
-  font-size: 1.35rem;
-  line-height: 1;
-  padding: 0 0.25rem;
-  cursor: pointer;
-}
-
-.settings-drawer__close:hover { color: var(--ink); }
-
-.settings-drawer__body { flex: 1; overflow-y: auto; padding: 1rem; }
-.settings-drawer__body .card + .card { margin-top: 1rem; }
-
-.settings-drawer__foot {
-  display: flex;
-  gap: 0.5rem;
-  padding: 0.8rem 1rem;
-  background: #fff;
-  border-top: 1px solid var(--rule);
-}
-
-@media (max-width: 620px) {
-  .settings-drawer { width: 100vw; }
-  .settings-handle[aria-expanded="true"] { right: 0; }
-  .settings-handle__label { display: none; }
-}
-
-input.title-field {
-  font-family: var(--serif);
-  font-size: 1.35rem;
-  padding: 0.6rem 0.7rem;
-}
-
-textarea.excerpt-editor { min-height: 7rem; }
-
-/* Taxonomy checkboxes — a native multi-select hides most options and needs
-   ctrl-click to combine them, which nobody guesses. */
-.check-list {
-  border: 1px solid #c8ccd3;
-  border-radius: 4px;
-  background: #fff;
-  padding: 0.5rem 0.6rem;
-  max-height: 12rem;
-  overflow-y: auto;
-}
-
-.check-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.2rem 0;
-  font-size: 0.88rem;
-  font-weight: 400;
-  cursor: pointer;
-}
-
-.check-item input[type="checkbox"] { width: auto; margin: 0; }
-
-/* Featured image picker */
-.media-current {
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  background: var(--bg-soft);
-  padding: 0.5rem;
-  margin-bottom: 0.9rem;
-  text-align: center;
-}
-
-.media-current img {
-  max-width: 100%;
-  max-height: 11rem;
-  height: auto;
-  border-radius: 3px;
-}
-
-.media-empty { color: var(--ink-soft); font-size: 0.85rem; padding: 1.75rem 0; }
-
-.media-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
-  gap: 0.4rem;
-  max-height: 15rem;
-  overflow-y: auto;
-  border: 1px solid #c8ccd3;
-  border-radius: 4px;
-  padding: 0.45rem;
-  background: #fff;
-}
-
-.media-option { cursor: pointer; position: relative; display: block; }
-.media-option[hidden] { display: none; }
-.media-option input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
-
-.media-option img,
-.media-option .media-none {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border: 2px solid transparent;
-  border-radius: 3px;
-  background: var(--bg-soft);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.7rem;
-  color: var(--ink-soft);
-}
-
-.media-option:hover img,
-.media-option:hover .media-none { border-color: #c8ccd3; }
-
-.media-option input[type="radio"]:checked ~ img,
-.media-option input[type="radio"]:checked ~ .media-none {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.2);
-}
-
-.row-actions { display: flex; gap: 0.35rem; align-items: center; }
-.row-actions form { margin: 0; }
-
-select[multiple] { min-height: 8rem; }
-
-.btn, button, input[type=submit] {
+button, input[type=submit] {
   display: inline-block;
   padding: 0.45rem 0.9rem;
   border-radius: 4px;
@@ -1153,108 +664,6 @@ select[multiple] { min-height: 8rem; }
   text-decoration: none;
 }
 
-.btn-secondary { background: #fff; color: var(--ink); }
-.btn-danger { background: #fff; border-color: #e5aaa4; color: var(--danger); }
-.btn-small { padding: 0.25rem 0.55rem; font-size: 0.78rem; }
-button.linkish { background: none; border: none; color: #c6cbd4; padding: 0; font-size: 0.85rem; }
-
-.row { display: flex; gap: 1.25rem; align-items: flex-start; }
-.row > .main { flex: 1 1 auto; min-width: 0; }
-.row > .side { flex: 0 0 17rem; }
-
 .flash { padding: 0.7rem 1.25rem; font-size: 0.88rem; }
 .flash-notice { background: #ddf3e4; color: var(--ok); }
 .flash-alert { background: #fee4e2; color: var(--danger); }
-
-.errors { background: #fee4e2; border: 1px solid #e5aaa4; color: var(--danger); border-radius: 4px; padding: 0.8rem 1rem; margin-bottom: 1.25rem; font-size: 0.87rem; }
-.errors ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
-
-/* The favicon control on the settings page: the icon at a size you can
-   actually judge, with everything you can do to it beside it. */
-.favicon-row { display: flex; align-items: flex-start; gap: 1.1rem; }
-
-.favicon-preview {
-  flex: none;
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  background: var(--bg);
-  padding: 4px;
-  object-fit: contain;
-}
-
-.favicon-row .btn { margin-top: 0.5rem; }
-
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.9rem; }
-.stat { background: #fff; border: 1px solid var(--rule); border-radius: 6px; padding: 0.9rem 1rem; }
-.stat .n { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.stat .k { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
-
-.thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 3px; border: 1px solid var(--rule); background: var(--bg-soft); }
-
-.mono { font-family: var(--mono); font-size: 0.82rem; }
-.log { background: var(--bg-soft); border: 1px solid var(--rule); border-radius: 4px; padding: 0.8rem; font-family: var(--mono); font-size: 0.78rem; white-space: pre-wrap; max-height: 20rem; overflow-y: auto; }
-
-/* ---------------------------------------------------------------- themes */
-
-.theme-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 1rem;
-}
-
-/* The grid already spaces the cards; the generic .card + .card rule would add
-   a second gap on top of it. */
-.theme-grid .card + .card { margin-top: 0; }
-
-.theme-card { display: flex; flex-direction: column; overflow: hidden; }
-.theme-card.is-active { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok); }
-
-.theme-card__shot {
-  aspect-ratio: 4 / 3;
-  background: var(--bg-soft);
-  border-bottom: 1px solid var(--rule);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.78rem;
-}
-
-.theme-card__shot img { width: 100%; height: 100%; object-fit: cover; }
-
-.theme-card .card-body { display: flex; flex-direction: column; gap: 0.4rem; flex: 1; }
-.theme-card__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.theme-card__meta { font-size: 0.78rem; margin: 0; }
-.theme-card__desc { font-size: 0.83rem; margin: 0; }
-
-.theme-card__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: auto;
-  padding-top: 0.5rem;
-}
-
-/* button_to wraps each button in its own form, which would otherwise stack
-   them instead of letting them sit in the row. */
-.theme-card__actions form { display: inline; }
-
-.setting-color { display: flex; align-items: center; gap: 0.6rem; }
-.setting-color input[type=color] { width: 3rem; height: 2rem; padding: 0; border: 1px solid #c8ccd3; border-radius: 4px; background: #fff; }
-
-/* --------------------------------------------------------------- sign in */
-
-.auth { max-width: 22rem; margin: 6rem auto; }
-.auth h1 { font-family: var(--serif); font-size: 1.5rem; text-align: center; }
-.auth .card-body { padding: 1.5rem; }
-
-@media (max-width: 720px) {
-  .row { flex-direction: column; }
-  .row > .side { flex: 1 1 auto; width: 100%; }
-  /* The bar no longer fits on one line. It wraps: the brand and the account
-     links on the first line, the sections on a line of their own, which wraps
-     again on a phone, so no link sits off the screen. */
-  .admin-bar { flex-wrap: wrap; height: auto; padding: 0.6rem 1rem; gap: 0.5rem 1rem; }
-  .admin-brand { white-space: nowrap; }
-  .admin-account { margin-left: auto; }
-  .admin-nav { order: 1; flex: 1 0 100%; flex-wrap: wrap; gap: 0.35rem 0.85rem; font-size: 0.82rem; }
-}

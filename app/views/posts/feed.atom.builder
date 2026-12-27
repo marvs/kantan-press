@@ -2,7 +2,7 @@
 # meant to resolve them against the feed's own address, but one that shows an
 # entry elsewhere, or mails it, may not know that address.
 atom_feed("xml:base" => root_url) do |feed|
-  feed.title("Kantan Press")
+  feed.title(KantanPress::Config.site_title)
   feed.updated(@posts.first&.published_at)
 
   @posts.each do |post|

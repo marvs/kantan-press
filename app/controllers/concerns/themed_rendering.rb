@@ -12,7 +12,7 @@ module ThemedRendering
     # head_html is markup the app adds before </head> for this page alone, such
     # as a post's structured data. See #with_head_tags.
     def render_themed(template, fallback:, status: :ok, head_html: nil, **assigns)
-      selection = Theme.selection
+      selection = theme_selection
       return render(fallback, status: status) if selection.nil?
 
       html = Themes::Renderer.call(
@@ -24,9 +24,17 @@ module ThemedRendering
 
       render html: with_head_tags(html, head_html).html_safe, layout: false, status: status
     rescue Liquid::Error, Themes::Bundle::MissingTemplate => e
-      raise e unless Rails.env.production?
+      theme_failed(e, template: template, slug: selection.bundle.slug, fallback: fallback, status: status)
+    end
 
-      Rails.logger.error("Theme #{selection&.bundle&.slug} failed to render #{template}: #{e.class}: #{e.message}")
+    # The theme to render with, and its settings. The preview on a theme's
+    # settings page has its own answer: Admin::ThemePreviewsController.
+    def theme_selection = Theme.selection
+
+    def theme_failed(error, template:, slug:, fallback:, status:)
+      raise error unless Rails.env.production?
+
+      Rails.logger.error("Theme #{slug} failed to render #{template}: #{error.class}: #{error.message}")
       render fallback, status: status
     end
 
@@ -49,11 +57,5 @@ module ThemedRendering
 
     def post_drops(posts)
       posts.map { |post| Themes::Drops::PostDrop.new(post) }
-    end
-
-    def pagination_drop(current_page, total_pages, &path_builder)
-      Themes::Drops::PaginationDrop.new(
-        current_page: current_page, total_pages: total_pages, path_builder: path_builder
-      )
     end
 end

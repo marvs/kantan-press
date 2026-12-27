@@ -21,11 +21,15 @@ RSpec.describe "the public site" do
     end
 
     it "keeps pages out of the post list" do
+      create(:post, title: "A real post")
       create(:post, :page, title: "About this blog")
 
       get root_path
 
-      expect(response.body).not_to include("About this blog")
+      # The list is in <main>. A theme can link the page in its header or footer.
+      list = Nokogiri::HTML5(response.body).at("main").text
+      expect(list).to include("A real post")
+      expect(list).not_to include("About this blog")
     end
 
     it "redirects a WordPress /?p=ID permalink straight to the canonical path" do
@@ -138,6 +142,15 @@ RSpec.describe "the public site" do
 
       expect(response.media_type).to eq("application/atom+xml")
       expect(response.body).to include("In the feed")
+    end
+
+    # The settings page says so. A feed reader lists the site by this name.
+    it "carries the site's title" do
+      SiteSetting.set(:site_title, "Tech & FI")
+
+      get feed_path
+
+      expect(Nokogiri::XML(response.body).remove_namespaces!.at_xpath("/feed/title").text).to eq("Tech & FI")
     end
 
     it "links each entry to the post's canonical address, with the trailing slash" do

@@ -1,91 +1,115 @@
 {%- comment -%}
-  Search results. The field is repeated here, pre-filled, so a reader can refine
+  Search results. The field is repeated here, filled in, so a reader can change
   a query without going back to the home page.
 
-  The card markup is the same as archive.liquid's on purpose: {% render %} has
-  no file system wired up yet, so shared markup is duplicated between templates
-  rather than extracted. See docs/THEMES.md.
+  The rows are archive.liquid's on purpose: {% render %} has no file system
+  wired up yet, so shared markup is repeated between templates rather than
+  extracted. See docs/THEMES.md.
 {%- endcomment -%}
 
-<header class="site-header">
-  <div class="wrap">
-    <p class="site-title"><a href="{{ site.url }}">{{ site.title }}</a></p>
-
-    {% if site.description != blank %}<p class="site-description">{{ site.description }}</p>{% endif %}
-
-    <nav class="site-nav">
-      {%- for category in site.categories %}
-        <a href="{{ category.url }}">{{ category.name }} <span class="site-nav__count">{{ category.post_count }}</span></a>
-      {%- endfor %}
-    </nav>
-  </div>
-</header>
-
 <main class="site-main">
+  <header class="page-band band">
+    <div class="wrap">
+      <div class="page-band__title">
+        <h1 class="page-title">Search</h1>
+        {%- if search.total_count > 0 %}
+        <p class="page-count">{{ search.total_count | number_with_delimiter }} article{% unless search.total_count == 1 %}s{% endunless %} found</p>
+        {%- endif %}
+      </div>
+
+      {%- comment -%}
+        The field takes the focus only before a search. After one, the reader is
+        here for the results, and a phone would cover them with its keyboard.
+      {%- endcomment %}
+      <form class="site-search" action="{{ site.search_url }}" method="get" role="search">
+        <label class="visually-hidden" for="search-field">Search articles</label>
+        <input class="site-search__field" type="search" id="search-field" name="q"
+               value="{{ search.query }}" placeholder="Search articles"{% unless search.performed %} autofocus{% endunless %}>
+        <button class="site-search__submit" type="submit" aria-label="Search">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        </button>
+      </form>
+    </div>
+  </header>
+
   <div class="wrap">
-    <header class="page-header">
-      <h1 class="page-title">Search</h1>
-    </header>
-
-    <form class="site-search" action="{{ site.search_url }}" method="get" role="search">
-      <label class="visually-hidden" for="search-field">Search articles</label>
-      <input class="site-search__field" type="search" id="search-field" name="q"
-             value="{{ search.query }}" placeholder="Search articles&hellip;">
-      <button class="site-search__submit" type="submit">Search</button>
-    </form>
-
-    {% unless search.performed %}
-      <p class="empty">Search the articles by title, or by what is written in them.</p>
-    {% else %}
-      {% if posts.size > 0 %}
-        <p class="search-count">
-          {{ search.total_count }} article{% unless search.total_count == 1 %}s{% endunless %} found.
-        </p>
-
-        <div class="post-list">
-          {% for post in posts %}
-            <article class="post-summary">
-              {%- comment -%}
-                aria-hidden because the title beside it links to the same post: a
-                screen reader or a keyboard user should meet one link per entry.
-              {%- endcomment -%}
-              <a class="post-summary__plate{% if post.featured_image %} post-summary__plate--photo{% endif %}"
-                 href="{{ post.url }}" aria-hidden="true" tabindex="-1">
-                {% if post.featured_image %}
+    <div class="columns">
+      <div class="columns__main">
+        {%- if posts.size > 0 %}
+        <div class="years">
+          {%- assign shown_year = "" %}
+          {%- for post in posts %}
+          {%- assign year = post.published_at | date: "%Y" %}
+          {%- if year != shown_year %}
+          {%- unless forloop.first %}
+            </div>
+          </section>
+          {%- endunless %}
+          {%- assign shown_year = year %}
+          <section class="year">
+            <h2 class="year__label">{{ year }}</h2>
+            <div class="post-rows post-rows--detailed">
+          {%- endif %}
+              <article class="post-row">
+                <a class="post-thumb{% unless post.featured_image %} post-thumb--dated{% endunless %}" href="{{ post.url }}" aria-hidden="true" tabindex="-1">
+                  {%- if post.featured_image %}
                   <img src="{{ post.featured_image.url }}" alt="" loading="lazy" decoding="async">
-                {% endif %}
-                {% if post.published_at %}
-                  <span class="dateline">
-                    <span class="dateline__month">{{ post.published_at | date: "%b" }}</span>
-                    <span class="dateline__year">{{ post.published_at | date: "%Y" }}</span>
-                  </span>
-                {% endif %}
-              </a>
-
-              <div class="post-summary__text">
-                <h2 class="entry-title"><a href="{{ post.url }}">{{ post.title }}</a></h2>
-
-                <div class="entry-meta">
-                  {%- if post.published_at %}<span>{{ post.published_at | date: "%B %-d, %Y" }}</span>{% endif -%}
+                  {%- else %}
+                  {{ post.published_at | date: "%b %-d" }}
+                  {%- endif %}
+                </a>
+                <div class="post-row__text">
+                  <h3 class="entry-title"><a href="{{ post.url }}">{{ post.title }}</a></h3>
+                  <p class="entry-meta">
+                    <time datetime="{{ post.published_at | date: "%Y-%m-%d" }}">{{ post.published_at | date: "%B %-d" }}</time>
+                    {%- if settings.show_word_count and post.word_count > 0 %}
+                    <span>{{ post.word_count | number_with_delimiter }} words</span>
+                    {%- endif %}
+                  </p>
                 </div>
-
-                <p class="post-summary__excerpt">{{ post.excerpt_html }}</p>
-                <a class="more-link" href="{{ post.url }}">Continue reading &rarr;</a>
-              </div>
-            </article>
-          {% endfor %}
+                <div class="excerpt">{{ post.excerpt_html }}</div>
+              </article>
+          {%- if forloop.last %}
+            </div>
+          </section>
+          {%- endif %}
+          {%- endfor %}
         </div>
+        {%- elsif search.performed %}
+        <p class="empty">No articles match &ldquo;{{ search.query }}&rdquo;. Try fewer words or different ones.</p>
+        {%- else %}
+        <p class="empty">Search the articles by title, or by what is written in them.</p>
+        {%- endif %}
 
-        {% if pagination.total_pages > 1 %}
-          <nav class="pagination">
-            <span>{% if pagination.previous_url %}<a href="{{ pagination.previous_url }}">&larr; Newer</a>{% endif %}</span>
-            <span class="pagination__page">Page {{ pagination.current_page }} of {{ pagination.total_pages }}</span>
-            <span>{% if pagination.next_url %}<a href="{{ pagination.next_url }}">Older &rarr;</a>{% endif %}</span>
-          </nav>
-        {% endif %}
-      {% else %}
-        <p class="empty">No articles match &ldquo;{{ search.query }}&rdquo;.</p>
-      {% endif %}
-    {% endunless %}
+        {%- if pagination.total_pages > 1 %}
+        <nav class="pagination" aria-label="Pagination">
+          <span class="pagination__page">Page {{ pagination.current_page }} of {{ pagination.total_pages }}</span>
+          <span class="pagination__links">
+            {%- if pagination.previous_url %}
+            <a class="button" href="{{ pagination.previous_url }}">Newer posts</a>
+            {%- endif %}
+            {%- if pagination.next_url %}
+            <a class="button" href="{{ pagination.next_url }}">Older posts</a>
+            {%- endif %}
+          </span>
+        </nav>
+        {%- endif %}
+      </div>
+
+      {%- assign topics = site.categories | sort: "post_count" | reverse %}
+      {%- if topics.size > 0 %}
+      {%- assign largest = topics.first.post_count %}
+      <aside class="rail">
+        <nav class="topics" aria-labelledby="topics">
+          <h2 class="section-title" id="topics">Topics</h2>
+          <ul>
+            {%- for item in topics %}
+            <li><a href="{{ item.url }}" style="--share: {{ item.post_count | times: 100 | divided_by: largest }}%"><span>{{ item.name }}</span> <span class="topics__count">{{ item.post_count }}</span></a></li>
+            {%- endfor %}
+          </ul>
+        </nav>
+      </aside>
+      {%- endif %}
+    </div>
   </div>
 </main>

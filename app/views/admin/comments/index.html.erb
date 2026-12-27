@@ -1,75 +1,55 @@
 <% content_for :title, "Comments" %>
+<%# An action returns to the row it was on, not to the top of the page. %>
+<% turbo_refreshes_with scroll: :preserve %>
 
-<div class="admin-head">
+<header class="page-head">
   <h1>Comments</h1>
-</div>
+</header>
 
-<div class="filters">
-  <%= link_to "All (#{@counts[:all]})", admin_comments_path, class: ("active" if @status.nil?) %>
-  <%= link_to "Approved (#{@counts[:approved]})", admin_comments_path(status: "approved"),
-        class: ("active" if @status == "approved") %>
-  <%= link_to "Held (#{@counts[:held]})", admin_comments_path(status: "held"),
-        class: ("active" if @status == "held") %>
-  <%= link_to "Trash (#{@counts[:trash]})", admin_comments_path(status: "trash"),
-        class: ("active" if @status == "trash") %>
-</div>
-
-<% if @status == "trash" %>
-  <% if @groups.any? %>
-    <table class="index">
-      <thead><tr><th>Author</th><th>Comment</th><th>On</th><th>Status</th><th></th></tr></thead>
-      <tbody>
-        <%# Restore and Delete forever act on the whole thread, so only its
-            first comment carries them. %>
-        <% @groups.each do |group| %>
-          <tr>
-            <%= render "cells", comment: group.comment %>
-            <td>
-              <%= button_to "Restore", restore_admin_comment_path(group.comment), method: :patch,
-                    class: "btn btn-secondary btn-small" %>
-              <%= button_to "Delete forever", admin_comment_path(group.comment), method: :delete,
-                    class: "btn btn-danger btn-small",
-                    form: { data: { turbo_confirm: delete_forever_confirm(group.replies.size) } } %>
-            </td>
-          </tr>
-          <% group.replies.each do |entry| %>
-            <tr class="is-reply">
-              <%= render "cells", comment: entry.comment, reply: true %>
-              <td></td>
-            </tr>
-          <% end %>
-        <% end %>
-      </tbody>
-    </table>
-  <% else %>
-    <div class="card"><div class="card-body empty">The Trash is empty.</div></div>
-  <% end %>
-<% elsif @comments.any? %>
-  <table class="index">
-    <thead><tr><th>Author</th><th>Comment</th><th>On</th><th>Status</th><th></th></tr></thead>
-    <tbody>
-      <% @comments.each do |comment| %>
-        <tr>
-          <%= render "cells", comment: comment %>
-          <td>
-            <%= button_to comment.approved? ? "Hold" : "Approve",
-                  admin_comment_path(comment, approved: !comment.approved?), method: :patch,
-                  class: "btn btn-secondary btn-small" %>
-            <%= button_to "Trash", trash_admin_comment_path(comment), method: :patch,
-                  class: "btn btn-secondary btn-small" %>
-          </td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
-<% else %>
-  <div class="card"><div class="card-body empty"><%= @status ? "No #{@status} comments." : "No comments." %></div></div>
-<% end %>
-
-<% if @total_pages > 1 %>
-  <nav class="pagination" aria-label="Pages">
-    <span><%= link_to "← Newer", admin_comments_path(status: @status, page: @page - 1) if @page > 1 %></span>
-    <span class="muted">Page <%= @page %> of <%= @total_pages %></span>
-    <span><%= link_to "Older →", admin_comments_path(status: @status, page: @page + 1) if @page < @total_pages %></span>
+<div class="list-head">
+  <nav class="tabs" aria-label="Filter by status">
+    <%= list_tab "Held", @counts[:held], admin_comments_path, current: @status == "held" %>
+    <%= list_tab "Approved", @counts[:approved], admin_comments_path(status: "approved"), current: @status == "approved" %>
+    <%= list_tab "All", @counts[:all], admin_comments_path(status: "all"), current: @status == "all" %>
+    <%= list_tab "Trash", @counts[:trash], admin_comments_path(status: "trash"), current: @status == "trash" %>
   </nav>
+</div>
+
+<% if @groups.present? %>
+  <div class="panel comments">
+    <%# Restore and Delete forever act on the whole thread, so only its first
+        comment carries them. %>
+    <% @groups.each do |group| %>
+      <%= render "comment", comment: group.comment do %>
+        <%= button_to "Restore", restore_admin_comment_path(group.comment), method: :patch, class: "btn btn-secondary" %>
+        <%= button_to "Delete forever", admin_comment_path(group.comment), method: :delete, class: "btn btn-quiet is-danger",
+              form: { data: { turbo_confirm: delete_forever_confirm(group.replies.size) } } %>
+      <% end %>
+      <%= render partial: "comment", collection: group.replies.map(&:comment), locals: { reply: true } %>
+    <% end %>
+  </div>
+<% elsif @comments.present? %>
+  <div class="panel comments">
+    <% @comments.each do |comment| %>
+      <%= render "comment", comment: comment do %>
+        <%= button_to comment.approved? ? "Hold" : "Approve", admin_comment_path(comment, approved: !comment.approved?),
+              method: :patch, class: [ "btn", { "btn-secondary": comment.approved? } ] %>
+        <%= button_to "Trash", trash_admin_comment_path(comment), method: :patch, class: "btn btn-quiet" %>
+      <% end %>
+    <% end %>
+  </div>
+<% else %>
+  <p class="panel empty">
+    <% if @status == "trash" %>
+      The Trash is empty.
+    <% elsif @status != "held" %>
+      No comments.
+    <% elsif KantanPress::Config.publish_new_comments? %>
+      Nothing is waiting. New comments are published at once.
+    <% else %>
+      Nothing is waiting. New comments appear here first.
+    <% end %>
+  </p>
 <% end %>
+
+<%= render "admin/shared/pager" %>

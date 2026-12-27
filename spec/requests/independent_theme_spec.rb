@@ -11,20 +11,26 @@ RSpec.describe "the Independent theme" do
     create(:post, { slug: "kantan-dev", title: "Kantan Dev", published_at: Time.utc(2026, 7, 30) }.merge(attributes))
   end
 
+  def page = Nokogiri::HTML(response.body)
+
+  def texts(selector) = page.css(selector).map { |element| element.text.squish }
+
   it "is the default theme, and is what an untouched install renders" do
     expect(Themes::Registry.default.slug).to eq("independent")
     expect(Theme.selection.bundle.name).to eq("Independent")
   end
 
   describe "search" do
-    it "puts a field below the latest article, above the rest of the list" do
-      create_post(title: "Kantan Dev")
+    it "puts a field in the masthead, a plain GET form with a label" do
+      create_post
 
       get root_path
 
-      expect(response.body).to include('action="/search"', 'name="q"')
-      expect(response.body.index('class="site-search"')).to be > response.body.index('class="post-lead"')
-      expect(response.body.index('class="site-search"')).to be < response.body.index('class="post-list"')
+      form = page.at_css(".site-header form.site-search")
+      expect(form.to_h).to include("action" => "/search", "method" => "get", "role" => "search")
+      expect(form.at_css("input")["name"]).to eq("q")
+      expect(form.at_css("label")["for"]).to eq(form.at_css("input")["id"])
+      expect(form.at_css("button")["aria-label"]).to eq("Search")
     end
 
     it "renders results, and keeps them out of the search index" do
@@ -33,8 +39,25 @@ RSpec.describe "the Independent theme" do
       get search_path(q: "kamal")
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Deploying with Kamal")
+      expect(texts(".post-row .entry-title")).to eq([ "Deploying with Kamal" ])
+      expect(texts(".page-count")).to eq([ "1 article found" ])
       expect(response.body).to include('<meta name="robots" content="noindex, follow">')
+    end
+
+    it "keeps what the reader typed in the field, escaped" do
+      get search_path(q: %("kamal" <b>))
+
+      expect(page.at_css(".site-search__field")["value"]).to eq(%("kamal" <b>))
+      expect(response.body).not_to include(%("kamal" <b>))
+    end
+
+    it "groups the results by year, newest first" do
+      create(:post, title: "Kamal again", published_at: Time.utc(2025, 3, 1))
+      create(:post, title: "Kamal", published_at: Time.utc(2024, 3, 1))
+
+      get search_path(q: "kamal")
+
+      expect(texts(".year__label")).to eq(%w[2025 2024])
     end
 
     it "prompts rather than reporting nothing found before a search is run" do
@@ -44,6 +67,7 @@ RSpec.describe "the Independent theme" do
 
       expect(response.body).to include("Search the articles")
       expect(response.body).not_to include("Deploying with Kamal")
+      expect(texts(".page-count")).to be_empty
     end
 
     it "says when nothing matched" do
@@ -51,7 +75,56 @@ RSpec.describe "the Independent theme" do
 
       get search_path(q: "gardening")
 
-      expect(response.body).to include("No articles match")
+      expect(texts(".empty").first).to start_with("No articles match “gardening”.")
+      expect(texts(".page-count")).to be_empty
+    end
+  end
+
+  # The band above every page but the home page, which has the full masthead.
+  describe "the bar above a page" do
+    before do
+      create_post(categories: [ create(:category, name: "AI", slug: "ai") ])
+      create(:post, :page, slug: "about", title: "About <me>")
+      create(:post, :page, slug: "book-recommendations", title: "Book Recommendations")
+      create(:post, :page, slug: "privacy", title: "Privacy Policy")
+    end
+
+    it "is on every page but the home page" do
+      get root_path
+      expect(page.css(".site-bar")).to be_empty
+      expect(texts("h1")).to eq([ "Kantan Press" ])
+
+      [ "/kantan-dev/", "/about/", "/category/ai/", search_path ].each do |path|
+        get path
+
+        expect(page.at_css(".site-bar__title a")["href"]).to eq("/")
+        expect(page.css("h1").size).to eq(1)
+      end
+    end
+
+    it "links the pages, and leaves two of them to the footer" do
+      get "/kantan-dev/"
+
+      expect(texts(".site-bar__nav a")).to eq([ "About <me>", "" ])
+      expect(texts(".site-footer nav a")).to eq([ "About <me>", "Book Recommendations", "Privacy Policy", "Feed" ])
+      expect(response.body).not_to include("About <me>")
+    end
+
+    it "links search by its icon, except on the search page, which has the field" do
+      get "/kantan-dev/"
+      expect(page.at_css(".site-bar__search").to_h).to include("href" => "/search", "aria-label" => "Search")
+
+      get search_path
+      expect(page.css(".site-bar__search")).to be_empty
+      expect(page.css(".page-band .site-search").size).to eq(1)
+    end
+
+    it "marks the page the reader is on" do
+      get "/about/"
+      expect(texts(".site-bar__nav [aria-current=page]")).to eq([ "About <me>" ])
+
+      get "/kantan-dev/"
+      expect(page.css(".site-bar__nav [aria-current]")).to be_empty
     end
   end
 
@@ -71,7 +144,20 @@ RSpec.describe "the Independent theme" do
     it "shows the byline the reference site shows" do
       get "/kantan-dev/"
 
-      expect(response.body).to include("/category/ai", "AI", "July 30, 2026")
+      expect(texts(".cover-meta .entry-topics a")).to eq([ "AI" ])
+      expect(page.at_css(".cover-meta .entry-topics a")["href"]).to eq("/category/ai/")
+      expect(texts(".cover-meta .byline").first).to include("July 30, 2026")
+    end
+
+    # Imported posts have no author. A post written here does.
+    it "names the author when the post has one" do
+      get "/kantan-dev/"
+      expect(texts(".byline > *").first).to eq("July 30, 2026")
+
+      Post.find_by!(slug: "kantan-dev").update!(author: create(:user, display_name: "Marvs"))
+
+      get "/kantan-dev/"
+      expect(texts(".byline > *").first(2)).to eq([ "Marvs", "July 30, 2026" ])
     end
 
     it "loads the fade-on-scroll script and the stylesheet, both versioned" do
@@ -94,14 +180,103 @@ RSpec.describe "the Independent theme" do
   end
 
   describe "a post with no featured image" do
-    it "falls back to a titled header instead of an empty black band" do
+    it "puts the title on the band instead of an empty cover" do
       create_post
 
       get "/kantan-dev/"
 
       expect(response.body).not_to include('class="post-cover"')
-      expect(response.body).to include('<header class="entry-header">')
-      expect(response.body).to match(%r{<h1 class="entry-title">Kantan Dev</h1>})
+      expect(texts("header.entry-header h1.entry-title")).to eq([ "Kantan Dev" ])
+    end
+
+    it "does the same for a page" do
+      create(:post, :page, slug: "about", title: "About", categories: [ create(:category) ])
+
+      get "/about/"
+
+      expect(texts("header.entry-header h1.entry-title")).to eq([ "About" ])
+      expect(page.css(".entry-topics, .byline")).to be_empty
+    end
+  end
+
+  # theme.js fills the list. The template only decides whether there is one, so
+  # the text does not move when the script runs. The suite runs no script.
+  describe "the Sections list" do
+    def body(*tags) = tags.map { |tag| "<#{tag} class=\"wp-block-heading\">Part</#{tag}><p>Text.</p>" }.join
+
+    it "has a place beside a post with two headings of one level, whichever level" do
+      %w[h2 h3 h4].each do |tag|
+        create(:post, slug: "with-#{tag}", content: body(tag, tag))
+
+        get "/with-#{tag}/"
+
+        expect(page.css("main.post--sections .toc").size).to eq(1)
+      end
+    end
+
+    it "has none when no level is used twice" do
+      create_post(content: body("h2", "h3"))
+
+      get "/kantan-dev/"
+
+      expect(page.css(".post--sections, .toc")).to be_empty
+    end
+
+    it "stays hidden until the script has filled it" do
+      create_post(content: body("h2", "h2"))
+
+      get "/kantan-dev/"
+
+      expect(page.at_css(".toc")).to have_attribute("hidden")
+      expect(page.at_css(".toc")["aria-label"]).to eq("Sections")
+      expect(texts(".toc summary")).to eq([ "Sections" ])
+      expect(page.css(".toc li")).to be_empty
+    end
+
+    it "ends with the comments, when the post shows any" do
+      post = create_post(content: body("h2", "h2"))
+      create(:comment, post: post)
+
+      get "/kantan-dev/"
+
+      expect(page.at_css(".toc li:last-child a")["href"]).to eq("#comments")
+      expect(texts(".byline a[href='#comments']")).to eq([ "1 comment" ])
+    end
+
+    it "leaves the comments out while there are none, though the post takes them" do
+      allow(KantanPress::Config).to receive_messages(turnstile_site_key: "site-key", turnstile_secret_key: "secret-key")
+      create_post(content: body("h2", "h2"))
+
+      get "/kantan-dev/"
+
+      expect(page.css(".toc").size).to eq(1)
+      expect(page.css(".toc li")).to be_empty
+      expect(texts("#comments .comments__empty")).to eq([ "No comments yet." ])
+    end
+  end
+
+  describe "Keep reading" do
+    it "offers two other posts under a post, with their dates" do
+      create_post
+      create(:post, title: "One", slug: "one", published_at: Time.utc(2026, 7, 1), featured_media_item: cover)
+      create(:post, title: "Two", slug: "two", published_at: Time.utc(2026, 6, 1))
+      create(:post, title: "Three", published_at: Time.utc(2026, 5, 1))
+
+      get "/kantan-dev/"
+
+      expect(texts(".keep-reading .entry-title")).to eq(%w[One Two])
+      expect(texts(".keep-reading .entry-meta")).to eq([ "July 1, 2026", "June 1, 2026" ])
+      expect(texts(".keep-reading .post-thumb")).to eq([ "", "Jun 1" ])
+    end
+
+    it "is left out when there is no other post, and on a page" do
+      create_post
+      get "/kantan-dev/"
+      expect(page.css(".keep-reading")).to be_empty
+
+      create(:post, :page, slug: "about", title: "About")
+      get "/about/"
+      expect(page.css(".keep-reading")).to be_empty
     end
   end
 
@@ -111,15 +286,26 @@ RSpec.describe "the Independent theme" do
     it "shows a delimited word count by default" do
       get "/kantan-dev/"
 
-      expect(response.body).to include("5 Words")
+      expect(texts(".byline")).to eq([ "July 30, 2026 5 words" ])
     end
 
     it "hides it when the setting is switched off" do
       Theme.create!(slug: "independent", settings: { "show_word_count" => false })
 
-      get "/kantan-dev/"
+      [ "/kantan-dev/", "/", "/2026/07/", search_path(q: "three") ].each do |path|
+        get path
 
-      expect(response.body).not_to include("Words")
+        expect(page.text).to include("Kantan Dev")
+        expect(page.text).not_to match(/\d words/)
+      end
+    end
+
+    it "shows one on the newest post and on archive rows too" do
+      get root_path
+      expect(texts(".post-lead .entry-meta")).to eq([ "July 30, 2026 5 words" ])
+
+      get "/2026/07/"
+      expect(texts(".post-row .entry-meta")).to eq([ "July 30 5 words" ])
     end
   end
 
@@ -138,21 +324,34 @@ RSpec.describe "the Independent theme" do
   end
 
   describe "the home page" do
-    it "gives the newest post a lead treatment and the rest ordinary cards" do
-      create(:post, slug: "newest", title: "The Newest One", published_at: 1.hour.ago,
-             featured_media_item: cover)
-      create(:post, title: "An Older One", published_at: 3.days.ago)
+    def create_posts(count)
+      count.times { |n| create(:post, title: "Post #{n + 1}", published_at: (n + 1).days.ago) }
+    end
+
+    it "gives the newest post a panel, the next four a card, and the rest a row" do
+      create_posts(7)
 
       get root_path
 
-      expect(response.body).to include('<article class="post-lead">')
-      expect(response.body).to match(%r{post-lead__eyebrow">\s*Latest})
-      expect(response.body).to match(%r{<article class="post-lead">[\s\S]*The Newest One}m)
-      expect(response.body.scan('<article class="post-summary">').size).to eq(1)
-      expect(response.body).to include("An Older One")
+      expect(texts(".post-lead .entry-title")).to eq([ "Post 1" ])
+      expect(texts(".post-card .entry-title")).to eq([ "Post 2", "Post 3", "Post 4", "Post 5" ])
+      expect(texts(".post-row .entry-title")).to eq([ "Post 6", "Post 7" ])
+      expect(texts("h2.section-title")).to eq([ "Recent", "Earlier" ])
     end
 
-    it "does not repeat the lead post further down the list" do
+    it "shows no empty section when there are few posts" do
+      create_posts(1)
+      get root_path
+      expect(page.css(".post-lead").size).to eq(1)
+      expect(texts("h2.section-title")).to be_empty
+
+      create(:post, title: "Post 2", published_at: 9.days.ago)
+      get root_path
+      expect(texts(".post-card .entry-title")).to eq([ "Post 2" ])
+      expect(texts("h2.section-title")).to eq([ "Recent" ])
+    end
+
+    it "does not repeat the newest post further down" do
       create(:post, slug: "newest", title: "The Newest One", published_at: 1.hour.ago)
       create(:post, title: "An Older One", published_at: 3.days.ago)
 
@@ -161,60 +360,117 @@ RSpec.describe "the Independent theme" do
       expect(response.body.scan("The Newest One").size).to eq(1)
     end
 
-    it "drops the lead treatment beyond page one, where nothing is the latest" do
-      create_list(:post, 12)
+    it "is rows from the top beyond page one, where nothing is the latest" do
+      create_posts(12)
 
       get root_path(page: 2)
 
-      expect(response.body).not_to include('<article class="post-lead">')
-      expect(response.body.scan('<article class="post-summary">').size).to eq(2)
+      expect(page.css(".post-lead, .post-card")).to be_empty
+      expect(texts(".post-row .entry-title")).to eq([ "Post 11", "Post 12" ])
+      expect(page.css(".site-header--overlap")).to be_empty
     end
 
-    it "shows the tagline and a count beside every category" do
+    it "links the older posts, and back" do
+      create_posts(12)
+
+      get root_path
+      expect(texts(".pagination")).to eq([ "Page 1 of 2 Older posts" ])
+      expect(page.at_css(".pagination a")["href"]).to eq("/?page=2")
+
+      get root_path(page: 2)
+      expect(texts(".pagination")).to eq([ "Page 2 of 2 Newer posts" ])
+      expect(page.at_css(".pagination a")["href"]).to eq("/")
+    end
+
+    it "names the newest post's topics in a sentence" do
+      names = [ "AI", "Servers", "Web <b>" ]
+      post = create_post(categories: [ create(:category, name: names[0], slug: "ai") ])
+
+      get root_path
+      expect(texts(".post-lead__eyebrow")).to eq([ "Latest, in AI" ])
+
+      post.categories << create(:category, name: names[1])
+      get root_path
+      expect(texts(".post-lead__eyebrow")).to eq([ "Latest, in AI and Servers" ])
+
+      post.categories << create(:category, name: names[2])
+      get root_path
+      expect(texts(".post-lead__eyebrow")).to eq([ "Latest, in AI, Servers and Web <b>" ])
+      expect(response.body).not_to include("Web <b>")
+    end
+
+    it "leaves the picture out of the panel when the newest post has none" do
+      create_post
+      get root_path
+      expect(page.css(".post-lead__image")).to be_empty
+
+      Post.last.update!(featured_media_item: cover)
+      get root_path
+      expect(page.at_css(".post-lead__image img")["src"]).to eq("/media/wp-content/uploads/2026/07/cover.jpg")
+    end
+
+    it "shows the tagline, and the pages but not the two that only the footer links" do
       allow(KantanPress::Config).to receive(:site_description).and_return("Notes on code")
-      category = create(:category, name: "AI", slug: "ai")
-      create_list(:post, 3, categories: [ category ])
+      create(:post, :page, slug: "about", title: "About")
+      create(:post, :page, slug: "book-recommendations", title: "Book Recommendations")
+      create(:post, :page, slug: "privacy-policy", title: "Privacy Policy")
 
       get root_path
 
-      expect(response.body).to include("Notes on code")
-      expect(response.body).to match(%r{AI <span class="site-nav__count">3</span>})
+      expect(texts(".site-header .site-description")).to eq([ "Notes on code" ])
+      expect(texts(".site-nav a")).to eq([ "About", "Feed" ])
     end
 
-    it "stamps the date on every plate, cover or no cover" do
-      create(:post, slug: "newest", title: "Newest", published_at: 1.hour.ago)
-      create(:post, title: "Has A Cover", published_at: Time.utc(2026, 5, 27), featured_media_item: cover)
-      create(:post, title: "No Cover At All", published_at: Time.utc(2022, 2, 17))
+    # The largest is what the blog is about, so it comes first, and the bar
+    # under each one is its share of the largest.
+    it "lists the topics by how much is in each, with a bar" do
+      create_list(:post, 1, categories: [ create(:category, name: "Few", slug: "few") ])
+      create_list(:post, 4, categories: [ create(:category, name: "Many", slug: "many") ])
 
       get root_path
 
-      # Two summary rows, each with a plate, each stamped.
-      expect(response.body.scan('class="post-summary__plate').size).to eq(2)
-      expect(response.body.scan('<span class="dateline__month">').size).to eq(2)
-      expect(response.body).to include('<span class="dateline__month">May</span>')
-      expect(response.body).to include('<span class="dateline__year">2026</span>')
-      expect(response.body).to include('<span class="dateline__month">Feb</span>')
-      expect(response.body).to include('<span class="dateline__year">2022</span>')
+      expect(texts(".topics a")).to eq([ "Many 4", "Few 1" ])
+      expect(page.css(".topics a").map { |link| link["style"] }).to eq([ "--share: 100%", "--share: 25%" ])
+      expect(page.css(".topics a").map { |link| link["href"] }).to eq([ "/category/many/", "/category/few/" ])
     end
 
-    it "marks the plate as a photo one only when there is a cover" do
-      create(:post, slug: "newest", published_at: 1.hour.ago)
-      create(:post, title: "Covered", published_at: 2.days.ago, featured_media_item: cover)
-      create(:post, title: "Bare", published_at: 3.days.ago)
+    it "shows the most used tags, and no heading when there are none" do
+      create_posts(2)
+      get root_path
+      expect(texts(".rail h2")).to be_empty
 
+      9.times { |n| create(:post, tags: [ create(:tag, name: "Once #{n}") ]) }
+      create_list(:post, 2, tags: [ create(:tag, name: "Often") ])
       get root_path
 
-      expect(response.body.scan("post-summary__plate--photo").size).to eq(1)
-      expect(response.body).to match(%r{post-summary__plate--photo[\s\S]{0,220}<img})
+      expect(texts(".rail h2")).to eq([ "Tags" ])
+      expect(texts(".tag-list a").first).to eq("Often")
+      expect(texts(".tag-list a").size).to eq(8)
+    end
+  end
+
+  # Every list uses the same picture box. A post with no cover gets its date in
+  # it, so the row does not read as broken.
+  describe "a post with no cover, in a list" do
+    before do
+      create(:post, title: "Newest", published_at: Time.utc(2026, 7, 30))
+      create(:post, title: "Covered", published_at: Time.utc(2026, 5, 27), featured_media_item: cover)
+      create(:post, title: "Bare", published_at: Time.utc(2026, 2, 8))
     end
 
-    it "leads with a titled card when the newest post has no featured image" do
-      create(:post, slug: "newest", title: "The Newest One")
-
+    it "shows its date in the picture's place" do
       get root_path
 
-      expect(response.body).to include('<article class="post-lead">', "The Newest One")
-      expect(response.body).not_to include("post-lead__thumb")
+      expect(page.css(".post-card .post-thumb").map { |box| [ box["class"], box.text.squish, box.css("img").size ] })
+        .to eq([ [ "post-thumb", "", 1 ], [ "post-thumb post-thumb--dated", "Feb 8", 0 ] ])
+    end
+
+    # The title beside it goes to the same post, so a screen reader or a
+    # keyboard meets one link per entry.
+    it "keeps the picture box out of the way of the title's link" do
+      get root_path
+
+      expect(page.css(".post-thumb").map { |box| [ box["aria-hidden"], box["tabindex"] ] }.uniq).to eq([ [ "true", "-1" ] ])
     end
   end
 
@@ -244,14 +500,71 @@ RSpec.describe "the Independent theme" do
       create(:category, name: "AI", slug: "ai")
 
       get root_path
-      expect(response.body).to include('class="post-list"', "Kantan Dev", "Continue reading")
+      expect(response.body).to include("Kantan Dev", "Continue reading")
 
       get "/about/"
       expect(response.body).to include("About this blog")
       expect(response.body).not_to include("Continue reading")
 
       get "/category/ai/"
-      expect(response.body).to include('<h1 class="page-title">AI</h1>')
+      expect(response.body).to include('<h1 class="page-title">AI</h1>', "Nothing published here yet.")
+    end
+
+    it "groups an archive by year and says how many articles it has" do
+      ai = create(:category, name: "AI", slug: "ai")
+      { "Third" => [ 2025, 3, 1 ], "Second" => [ 2024, 12, 31 ], "First" => [ 2024, 1, 1 ] }.each do |title, date|
+        create(:post, title: title, published_at: Time.utc(*date), categories: [ ai ])
+      end
+
+      get "/category/ai/"
+
+      expect(texts(".page-count")).to eq([ "3 articles" ])
+      expect(page.css(".year").map { |year| [ year.at_css("h2").text, year.css(".entry-title").map { |t| t.text.squish } ] })
+        .to eq([ [ "2025", [ "Third" ] ], [ "2024", %w[Second First] ] ])
+    end
+
+    # Its title is "January 2024" already.
+    it "gives a month archive no year heading" do
+      create(:post, title: "First", published_at: Time.utc(2024, 1, 1))
+
+      get "/2024/01/"
+
+      expect(texts("h1")).to eq([ "January 2024" ])
+      expect(texts(".page-count")).to eq([ "1 article" ])
+      expect(texts(".post-row .entry-title")).to eq([ "First" ])
+      expect(page.css(".year__label")).to be_empty
+    end
+
+    it "marks the topic the reader is in" do
+      create_post(categories: [ create(:category, name: "AI", slug: "ai"), create(:category, name: "Money", slug: "money") ])
+
+      get "/category/ai/"
+
+      expect(texts(".topics [aria-current=page]")).to eq([ "AI 1" ])
+    end
+
+    it "links the older posts of an archive" do
+      create_list(:post, 11, categories: [ create(:category, name: "AI", slug: "ai") ])
+
+      get "/category/ai/"
+
+      expect(texts(".pagination")).to eq([ "Page 1 of 2 Older posts" ])
+      expect(page.at_css(".pagination a")["href"]).to eq("/category/ai/?page=2")
+      expect(texts(".page-count")).to eq([ "11 articles" ])
+    end
+
+    # Pieces of HTML opened in one turn of the year loop close in another.
+    it "closes every element it opens" do
+      ai = create(:category, name: "AI", slug: "ai")
+      [ 2026, 2025, 2025, 2023 ].each { |year| create(:post, published_at: Time.utc(year, 1, 5), categories: [ ai ]) }
+      create(:post, :page, slug: "about", title: "About")
+
+      [ "/", "/category/ai/", "/2025/01/", search_path(q: "post"), search_path, "/about/", "/#{Post.type_post.first.slug}/" ].each do |path|
+        get path
+
+        errors = Nokogiri::HTML5(response.body, max_errors: 20).errors
+        expect(errors.map(&:to_s)).to eq([]), "#{path}: #{errors.first}"
+      end
     end
 
     # The archive heading is the one place a term's own name reaches a template.
@@ -341,31 +654,33 @@ RSpec.describe "the Independent theme" do
       expect(response.body).to include("<svg")
     end
 
-    it "drops a coverless plate on narrow screens, where it aligns nothing" do
+    # The app renders the comment form, and any display value beats the browser's
+    # own [hidden] rule.
+    it "gives the comment form's wrapper no box, and leaves its button hidden without JavaScript" do
       get "/themes/independent/assets/theme.css"
 
-      expect(response.body).to match(/@media \(max-width: 639px\)[\s\S]{0,120}\.post-summary__plate:not\(\.post-summary__plate--photo\) \{ display: none; \}/)
+      expect(response.body).to include(".comment-respond { display: contents; }")
+      expect(response.body).to include(".comment-respond__open[hidden] { display: none; }")
     end
 
-    it "darkens a cover so the stamp stays legible, and lifts it on hover" do
+    # A var() the browser cannot compute would leave white text on no background.
+    it "gives every colour mixed from the accent a plain value first" do
       get "/themes/independent/assets/theme.css"
 
-      expect(response.body).to include("filter: brightness(0.44) saturate(0.75);")
-      expect(response.body).to include("filter: brightness(0.62) saturate(0.95);")
-      expect(response.body).to include("box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);")
+      %w[band link ground rule].each do |name|
+        expect(response.body).to match(/^  --#{name}: #\h{6};$[\s\S]*^    --#{name}: color-mix\(in oklab, var\(--accent\)/)
+      end
     end
 
-    it "does not underline the stamp, which is inside a link" do
+    # Support for the function is not support for every form of it. A browser that
+    # passes an easier question than the value it then gets has no band at all.
+    it "asks the browser about the very colour syntax it uses" do
       get "/themes/independent/assets/theme.css"
 
-      expect(response.body).to match(/\.post-summary__plate \{[^}]*text-decoration: none;/m)
-    end
+      blocks = response.body.scan(/^@supports \(color: (.+)\) \{\n  :root \{\n    --band: (.+);$/)
 
-    it "inverts the stamp over a photograph" do
-      get "/themes/independent/assets/theme.css"
-
-      expect(response.body).to include(".post-summary__plate--photo .dateline__year { color: #fff; }")
-      expect(response.body).to include("text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);")
+      expect(blocks.size).to eq(2)
+      blocks.each { |question, value| expect(question).to eq(value.sub("var(--accent)", "red")) }
     end
 
     it "carries the WordPress block styles, or imported posts lose their layout" do
@@ -389,13 +704,21 @@ RSpec.describe "the Independent theme" do
       expect(response.body).not_to include("fonts.googleapis.com", "fonts.gstatic.com")
     end
 
-    # Both of these were wrong on the first cut: the body copy stayed at the
-    # small-screen size on every viewport, and the reading column never widened.
+    # Wrong on the first cut: the body copy stayed at the small-screen size on
+    # every viewport.
     it "steps the body copy up to the base size on wider screens" do
       get "/themes/independent/assets/theme.css"
 
       expect(response.body).to match(/@media \(min-width: 518px\)/)
       expect(response.body).to include(".entry-content { font-size: inherit; }")
+    end
+
+    # On html alone, Chrome also animates the way to a comment just posted.
+    it "scrolls to a section from the list, unless the reader has asked for less motion" do
+      get "/themes/independent/assets/theme.css"
+
+      expect(response.body.scan(/^.*scroll-behavior: smooth.*$/)).to eq([ "html:has(.toc:hover) { scroll-behavior: smooth; }" ])
+      expect(response.body).to match(/^@media \(prefers-reduced-motion: reduce\) \{[^@]*^  \* \{ scroll-behavior: auto !important; \}$/)
     end
 
     # Imported posts use h3 for their top-level sections. At the browser's
@@ -406,11 +729,21 @@ RSpec.describe "the Independent theme" do
       expect(response.body).to include(".entry-content h3 { font-size: 1.35em; }")
     end
 
-    it "widens the reading column on desktop" do
+    it "keeps the reading column at 700px, however wide the screen is" do
       get "/themes/independent/assets/theme.css"
 
       expect(response.body).to include("--measure: 700px;")
-      expect(response.body).to match(/@media \(min-width: 992px\)[^}]*\{[\s\S]*?--measure: 1000px;/)
+      expect(response.body).not_to include("1000px")
+    end
+
+    # An iPhone zooms the whole page in on a field with smaller text, and leaves it
+    # zoomed in.
+    it "gives the text in its fields at least 16px" do
+      get "/themes/independent/assets/theme.css"
+
+      [ /^\.site-search__field \{/, /^\.comment-form__field textarea \{/ ].each do |rule|
+        expect(response.body[/#{rule}[^}]*\}/m]).to include("font-size: 1rem;")
+      end
     end
 
     it "never uses a fixed background attachment, which is broken on iOS" do

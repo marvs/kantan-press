@@ -3,7 +3,7 @@ module Posts
   # saved, not even when the post exists already.
   #
   # Always a new Post, never the saved one with the form's values assigned: on a
-  # saved record, category_ids= and tags << write to the database at once, so a
+  # saved record, category_ids= and tags= write to the database at once, so a
   # preview of a live post would change it for readers.
   class BuildPreview
     # What the saved post supplies when the form did not send a field. The form
@@ -29,8 +29,8 @@ module Posts
       post.slug = usable_slug(post)
       post.published_at ||= Time.current
       post.updated_at = Time.current
-      post.categories = Category.where(id: ids(:category_ids))
-      post.tags = (Tag.where(id: ids(:tag_ids)).to_a + typed_tags).uniq(&:slug)
+      post.categories = Category.where(id: category_ids)
+      post.tags = tags
       post.featured_media_item = picked_image || post.featured_media_item
       post.tap(&:readonly!)
     end
@@ -49,12 +49,17 @@ module Posts
         [ post.slug, post.title.parameterize ].find { |slug| slug.to_s.match?(Sluggable::FORMAT) } || "preview"
       end
 
-      def ids(field)
-        @attributes.fetch(field) { @saved_post ? @saved_post.public_send(field) : [] }
-      end
+      def category_ids = @attributes.fetch(:category_ids) { current.category_ids }
 
       # Without the names a save would refuse: they have no slug to link to.
-      def typed_tags = Tag.from_names(@attributes[:new_tag_names]).select { |tag| tag.slug.present? }
+      def tags
+        return current.tags.to_a unless @attributes.key?(:tag_names)
+
+        current.tags_named(@attributes[:tag_names]).select { |tag| tag.slug.present? }
+      end
+
+      # The post whose terms count when the form did not send them.
+      def current = @saved_post || Post.new
 
       # Nil for a file a save would refuse. The save is where the author reads
       # why; a preview that failed over it would hide the writing as well.

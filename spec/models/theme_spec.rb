@@ -94,6 +94,26 @@ RSpec.describe Theme do
     end
   end
 
+  # What the preview shows: the form's values before a save.
+  describe "#settings_with" do
+    before { install("sample", settings: [ colour_setting, font_setting, word_count_setting ]) }
+
+    let(:theme) { create(:theme, slug: "sample", settings: { "accent_color" => "#112233" }) }
+
+    it "puts valid values over the saved ones, cast to their types, and changes nothing" do
+      settings = theme.settings_with({ "accent_color" => "#ABCDEF", "show_word_count" => "0" })
+
+      expect(settings).to eq("accent_color" => "#abcdef", "body_font" => "serif", "show_word_count" => false)
+      expect(theme).not_to be_changed
+    end
+
+    it "keeps the saved value where the new one is not valid, and leaves out what the theme never declared" do
+      settings = theme.settings_with({ "accent_color" => "red", "body_font" => "comic-sans", "rogue" => "1" })
+
+      expect(settings).to eq("accent_color" => "#112233", "body_font" => "serif", "show_word_count" => true)
+    end
+  end
+
   describe "#assign_settings" do
     before { install("sample", settings: [ colour_setting, word_count_setting ]) }
 

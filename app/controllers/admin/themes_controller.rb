@@ -26,6 +26,7 @@ module Admin
 
     def edit
       @theme = theme_record
+      load_settings_page
     end
 
     def update
@@ -39,6 +40,7 @@ module Admin
       @theme.assign_settings(setting_values, submitted_keys: submitted_setting_keys)
       return redirect_to(edit_admin_theme_path(@bundle.slug), notice: "Settings saved.") if @theme.save
 
+      load_settings_page
       render :edit, status: :unprocessable_content
     end
 
@@ -48,14 +50,20 @@ module Admin
       if result.success?
         redirect_to admin_themes_path, notice: "Uninstalled #{@bundle.name}."
       else
-        redirect_to admin_themes_path, alert: result.errors.to_sentence
+        redirect_to admin_themes_path, alert: as_sentence(result.errors.to_sentence)
       end
     end
 
     private
       def load_themes
-        @bundles = Themes::Registry.all
-        @selection = Theme.selection
+        @active = Theme.selection&.bundle
+        @others = Themes::Registry.all.reject { |bundle| bundle.slug == @active&.slug }
+      end
+
+      # What the settings page shows beside the form.
+      def load_settings_page
+        @is_active = Theme.selection&.bundle&.slug == @bundle.slug
+        @has_posts = Post.live.type_post.exists?
       end
 
       def load_bundle

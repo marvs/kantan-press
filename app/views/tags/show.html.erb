@@ -6,6 +6,8 @@
   <div class="post-list">
     <%= render partial: "posts/summary", collection: @posts, as: :post %>
   </div>
+
+  <%= render "shared/pagination" %>
 <% else %>
   <p class="empty">Nothing with this tag yet.</p>
 <% end %>

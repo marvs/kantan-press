@@ -39,6 +39,15 @@ RSpec.describe "theme drops" do
       expect(render("{{ post.body_html }}", "post" => described_class.new(post))).to include("<iframe")
     end
 
+    # A theme can look at the body to lay the page out, then print it.
+    it "renders the body once, however often a theme reads it" do
+      allow(Wordpress::EmbedRenderer).to receive(:call).and_call_original
+
+      render("{{ post.body_html | size }}{{ post.body_html }}", "post" => described_class.new(post))
+
+      expect(Wordpress::EmbedRenderer).to have_received(:call).once
+    end
+
     it "gives a plain-text escaped excerpt and a raw one separately" do
       post.update!(excerpt: "<em>Hand written</em>")
       drop = described_class.new(post)
@@ -145,6 +154,14 @@ RSpec.describe "theme drops" do
         expect(render(template, "post" => described_class.new(post, comment_form_html: "<form></form>")))
           .to eq("[/kantan-dev/?replytocom=#{comment.id}#comment-#{comment.id}]")
       end
+    end
+
+    it "exposes the posts to read next, as drops, and none for an unsaved post" do
+      create(:post, title: "Rock & roll", slug: "rock-and-roll")
+      template = "{% for p in post.related_posts %}{{ p.title }}@{{ p.url }}{% endfor %}"
+
+      expect(render(template, "post" => described_class.new(post))).to eq("Rock &amp; roll@/rock-and-roll/")
+      expect(render(template, "post" => described_class.new(build(:post)))).to eq("")
     end
 
     it "does not expose the underlying record or anything undeclared" do

@@ -8,7 +8,7 @@ RSpec.describe Posts::Save do
   def in_database = Post.find(saved.id)
 
   it "saves the fields, the terms, the typed tags and the image" do
-    result = described_class.call(saved, title: "Edited", category_ids: [ new.id ], new_tag_names: "Kamal",
+    result = described_class.call(saved, title: "Edited", category_ids: [ new.id ], tag_names: "Ruby, Kamal",
                                          featured_image: uploaded("hero.png", png_bytes))
 
     expect(result).to be(true)
@@ -19,15 +19,46 @@ RSpec.describe Posts::Save do
   it "saves a new post" do
     post = Post.new
 
-    expect(described_class.call(post, title: "New", content: "x", new_tag_names: "Kamal")).to be(true)
+    expect(described_class.call(post, title: "New", content: "x", tag_names: "Kamal")).to be(true)
     expect(post.reload.tags.map(&:name)).to eq([ "Kamal" ])
   end
 
-  # On a saved post, category_ids= and tags << write at once. Without a
+  # The field has all the tags of the post, so what is not in it goes.
+  describe "the tags" do
+    def names = in_database.tags.map(&:name)
+
+    it "become the ones in the field" do
+      described_class.call(saved, tag_names: "Kamal, Linux")
+
+      expect(names).to contain_exactly("Kamal", "Linux")
+      expect(Tag.pluck(:name)).to contain_exactly("Ruby", "Kamal", "Linux")
+    end
+
+    it "all go when the field is empty" do
+      described_class.call(saved, tag_names: "")
+
+      expect(names).to be_empty
+    end
+
+    it "stay when the form did not send the field" do
+      described_class.call(saved, title: "Edited")
+
+      expect(names).to eq([ "Ruby" ])
+    end
+
+    it "stay when nobody touched the field, even a name that could not be typed there" do
+      saved.tags << create(:tag, name: "Money, slowly", slug: "money") << create(:tag, name: "日本", slug: "japan")
+
+      expect(described_class.call(saved, title: "Edited", tag_names: saved.tag_names)).to be(true)
+      expect(names).to contain_exactly("Ruby", "Money, slowly", "日本")
+    end
+  end
+
+  # On a saved post, category_ids= and tags= write at once. Without a
   # transaction, a save that was refused had changed them for readers already.
   shared_examples "a refused save" do |reason, attributes|
     subject(:call) do
-      described_class.call(saved, { title: "Edited", category_ids: [ new.id ], tag_ids: [], new_tag_names: "Kamal" }.merge(attributes.call(self)))
+      described_class.call(saved, { title: "Edited", category_ids: [ new.id ], tag_names: "Kamal" }.merge(attributes.call(self)))
     end
 
     it "changes nothing" do
@@ -57,10 +88,10 @@ RSpec.describe Posts::Save do
   end
 
   describe "with a tag that has nothing to make an address from" do
-    include_examples "a refused save", /The tag “日本” needs/, ->(_) { { new_tag_names: "Kamal, 日本" } }
+    include_examples "a refused save", /The tag “日本” needs/, ->(_) { { tag_names: "Kamal, 日本" } }
 
     it "names each one, and leaves the picked image unstored" do
-      described_class.call(saved, title: "Edited", new_tag_names: "日本, ☕", featured_image: uploaded("hero.png", png_bytes))
+      described_class.call(saved, title: "Edited", tag_names: "日本, ☕", featured_image: uploaded("hero.png", png_bytes))
 
       expect(saved.errors.full_messages).to eq([
         "The tag “日本” needs at least one Latin letter or number. Its web address is made from them.",

@@ -1,9 +1,9 @@
 {
   "name": "Independent",
   "slug": "independent",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": "Kantan Press",
-  "description": "A reader-focused theme with a full-width cover image, a large serif reading column, and no sidebar.",
+  "description": "A reader-focused theme. The home page leads with the newest post. Posts have a full-width cover image, a large serif reading column and a list of their sections.",
   "license": "GPL-2.0-or-later",
   "kantan_theme_api": 1,
   "settings": [
@@ -12,7 +12,13 @@
       "type": "color",
       "label": "Accent colour",
       "default": "#57ad68",
-      "description": "Links, hover states and the quote rule."
+      "description": "The header, links and topic bars all follow it. Text gets a darker shade, so it stays readable.",
+      "options": [
+        { "value": "#57ad68", "label": "Green" },
+        { "value": "#3f7fc4", "label": "Blue" },
+        { "value": "#c2703a", "label": "Rust" },
+        { "value": "#8a6bbf", "label": "Violet" }
+      ]
     },
     {
       "key": "cover_height",
@@ -20,6 +26,7 @@
       "label": "Cover image height",
       "default": "medium",
       "description": "How much of the screen a post's featured image fills before the text starts.",
+      "preview": "post",
       "options": [
         { "value": "short", "label": "Short" },
         { "value": "medium", "label": "Medium" },
@@ -27,22 +34,22 @@
       ]
     },
     {
-      "key": "show_word_count",
-      "type": "boolean",
-      "label": "Show word count",
-      "default": true,
-      "description": "Adds a word count to the byline over the cover image."
-    },
-    {
       "key": "body_font",
       "type": "select",
       "label": "Body font",
       "default": "serif",
-      "description": "The face used for post text. Headings and the interface always use PT Sans.",
+      "description": "Used for post text. Headings always use PT Sans.",
       "options": [
-        { "value": "serif", "label": "Serif — PT Serif" },
-        { "value": "sans", "label": "Sans — PT Sans" }
+        { "value": "serif", "label": "PT Serif" },
+        { "value": "sans", "label": "PT Sans" }
       ]
+    },
+    {
+      "key": "show_word_count",
+      "type": "boolean",
+      "label": "Show word count",
+      "default": true,
+      "description": "Shows how many words a post has, beside its date."
     }
   ]
 }

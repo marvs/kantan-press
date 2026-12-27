@@ -1,216 +1,77 @@
+<%# The post editor: a bar that stays in view, the writing, and the settings
+    beside it. All of it is one form, so the bar saves everything.
+
+    Locals: post, heading. %>
+<% saved = post.as_saved if post.persisted? %>
+<%# What to correct is in the panel then, so it opens. Over the text, on a narrow
+    screen, it would cover an empty title. %>
+<% refused = post.errors.any? && !post.errors.include?(:title) %>
+<% closed = cookies[:post_settings] == "closed" && !refused %>
+
 <%# The session-wide token, the same one the layout's csrf-token meta tag has.
     Rails' default is a token tied to this form's own address, and the Preview
     button sends the form to a second one. %>
-<%= form_with model: [ :admin, post ], authenticity_token: form_authenticity_token do |form| %>
-  <%# Actions stay out of the drawer: saving must never require opening a panel. %>
-  <div class="post-toolbar">
-    <h1><%= heading %></h1>
-
-    <div class="post-toolbar__actions">
-      <%= link_to "Back to posts", admin_posts_path, class: "btn btn-secondary btn-small" %>
-
-      <% if post.persisted? && post.published? %>
-        <%= link_to "View", post_path(post.slug), class: "btn btn-secondary btn-small",
-              target: "_blank", rel: "noopener" %>
+<%= form_with model: [ :admin, post ], authenticity_token: form_authenticity_token,
+      class: class_names("post-form", "is-settings-closed": closed, "is-settings-over": refused),
+      data: { post_form: true } do |form| %>
+  <div class="editor-bar">
+    <div class="editor-bar__about">
+      <%= link_to admin_posts_path, class: "btn btn-quiet editor-bar__back" do %><%= admin_icon :back %>Posts<% end %>
+      <h1 class="visually-hidden"><%= heading %></h1>
+      <%= editor_status(saved) %>
+      <% if saved&.live? %>
+        <%= link_to "View", post_path(saved.slug), class: "btn btn-quiet editor-bar__view", target: "_blank", rel: "noopener" %>
       <% end %>
+    </div>
 
-      <%= form.submit post.persisted? ? "Save post" : "Create post", class: "btn post-toolbar__save" %>
+    <div class="editor-bar__actions">
+      <%# First here, though CSS shows it last: Enter in a field presses the form's
+          first submit button. %>
+      <%= form.submit saved ? "Save post" : "Create post", class: "btn editor-bar__save", data: { save: true } %>
 
-      <%# After Save, though CSS shows it before: Enter in the title field presses
-          the form's first submit button. %>
-      <%= render "admin/posts/preview_button", form: form, post: post, css_class: "btn btn-secondary btn-small" %>
+      <%# CSS shows one of the two names, because the width of the screen decides
+          with the class if the panel is open. post_form.js sets aria-expanded. %>
+      <button type="button" class="btn btn-quiet" data-settings-toggle
+              aria-expanded="<%= !closed %>" aria-controls="post-settings">
+        <span class="when-open">Hide settings</span><span class="when-closed">Show settings</span>
+      </button>
+
+      <%= render "admin/posts/preview_button", form: form, post: post, css_class: "btn btn-secondary" %>
     </div>
   </div>
-
-  <%# A handle on the right edge rather than a toolbar button: it stays put as
-      the article scrolls, and slides aside with the drawer when open. %>
-  <button type="button" class="settings-handle"
-          data-settings-toggle aria-expanded="false" aria-controls="post-settings">
-    <span class="settings-handle__icon" aria-hidden="true">&#9881;</span>
-    <span class="settings-handle__label">Settings</span>
-  </button>
 
   <% if post.errors.any? %>
-    <div class="errors">
-      <strong><%= pluralize(post.errors.count, "problem") %> stopped this from saving:</strong>
-      <ul>
-        <% post.errors.full_messages.each do |message| %><li><%= message %></li><% end %>
-      </ul>
-    </div>
+    <%= render "admin/shared/errors", title: "#{pluralize(post.errors.count, "problem")} stopped this from saving:",
+          messages: post.errors.full_messages %>
   <% end %>
 
-  <div class="post-editor__main">
-    <div class="field">
-      <%= form.label :title %>
-      <%= form.text_field :title, placeholder: "Post title", class: "title-field" %>
-    </div>
+  <div class="post-form__body">
+    <section class="writing" aria-label="Content">
+      <button type="button" class="btn btn-quiet writing__source" data-toggle-source>Edit as source</button>
 
-    <div class="field">
-      <%= form.label :content, "Content" %>
+      <div class="writing__title">
+        <%= form.label :title, class: "visually-hidden" %>
+        <%= form.text_area :title, rows: 1, placeholder: "Post title", class: "title-field" %>
+      </div>
 
-      <%# wp.attachEditor hides this and inserts the editor immediately after it,
-          writing serialised block markup back on every change. %>
-      <%= form.text_area :content, class: "content-editor", spellcheck: false, id: "post_content" %>
+      <%# wp.attachEditor puts the editor right after this and writes block markup
+          back into it on every change. "Edit as source" shows it. %>
+      <%= form.label :content, for: "post_content", class: "visually-hidden" %>
+      <%= form.text_area :content, id: "post_content", class: "control source", spellcheck: false %>
 
-      <div class="block-editor-placeholder" data-editor-placeholder>Loading the editor…</div>
+      <p class="writing__loading" data-editor-placeholder>Loading the editor…</p>
+    </section>
 
-      <p class="hint">
-        WordPress block markup, stored and served verbatim — imported posts keep
-        byte-for-byte fidelity on blocks you don't touch.
-        <a href="#" data-toggle-source>Edit as source</a>
-      </p>
-    </div>
+    <%= render "admin/posts/settings", form: form, post: post %>
   </div>
-
-  <%# Fixed position only — the panel stays inside the form so its fields submit. %>
-  <aside class="settings-drawer" id="post-settings" data-settings-drawer
-         data-has-errors="<%= post.errors.any? %>" aria-hidden="true" aria-label="Post settings">
-    <header class="settings-drawer__head">
-      <strong>Post settings</strong>
-      <button type="button" class="settings-drawer__close" data-settings-close aria-label="Close settings">&times;</button>
-    </header>
-
-    <div class="settings-drawer__body">
-      <div class="card">
-        <div class="card-head">Publishing</div>
-        <div class="card-body">
-          <div class="field">
-            <%= form.label :status %>
-            <%= form.select :status, Post.statuses.keys.map { |s| [ s.humanize, s ] } %>
-          </div>
-          <div class="field">
-            <%= form.label :post_type, "Type" %>
-            <%= form.select :post_type, Post.post_types.keys.map { |t| [ t.humanize, t ] } %>
-          </div>
-          <div class="field">
-            <%= form.label :published_at, "Publish date" %>
-            <%= form.datetime_field :published_at %>
-          </div>
-          <div class="field">
-            <%= form.label :slug %>
-            <%= form.text_field :slug, placeholder: "generated-from-title" %>
-            <p class="hint">Changing this breaks existing links unless you add a redirect.</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">Taxonomy</div>
-        <div class="card-body">
-          <div class="field">
-            <%= form.label :category_ids, "Categories" %>
-            <div class="check-list">
-              <%= form.collection_check_boxes :category_ids, selected_first(Category.alphabetical, post.category_ids), :id, :name do |b| %>
-                <label class="check-item"><%= b.check_box %> <%= b.text %></label>
-              <% end %>
-            </div>
-          </div>
-
-          <div class="field">
-            <%= form.label :tag_ids, "Tags" %>
-            <div class="check-list">
-              <% if Tag.exists? %>
-                <%= form.collection_check_boxes :tag_ids, selected_first(Tag.alphabetical, post.tag_ids), :id, :name do |b| %>
-                  <label class="check-item"><%= b.check_box %> <%= b.text %></label>
-                <% end %>
-              <% else %>
-                <p class="empty" style="margin:0">No tags yet.</p>
-              <% end %>
-            </div>
-          </div>
-
-          <div class="field">
-            <%= label_tag "post_new_tag_names", "Add new tags" %>
-            <%= text_field_tag "post[new_tag_names]", @typed_tags, id: "post_new_tag_names",
-                  placeholder: "comma, separated" %>
-            <p class="hint">Created and attached on save.</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">Featured image</div>
-        <div class="card-body">
-          <div class="media-picker" data-media-picker>
-            <div class="media-current">
-              <% if post.featured_media_item&.stored? %>
-                <%= image_tag post.featured_media_item.url, loading: "lazy",
-                      alt: post.featured_media_item.alt_text.to_s, data: { media_preview: true } %>
-                <div class="muted mono"><%= post.featured_media_item.filename %></div>
-              <% else %>
-                <div class="media-empty" data-media-preview-empty>No featured image</div>
-              <% end %>
-            </div>
-
-            <div class="field">
-              <%= form.label :featured_image, "Upload a new image" %>
-              <%= form.file_field :featured_image, accept: "image/*" %>
-            </div>
-
-            <div class="field">
-              <%= label_tag "media-filter", "Or choose an existing one" %>
-              <%= text_field_tag "media-filter", nil, placeholder: "Filter by filename…",
-                    data: { media_filter: true }, autocomplete: "off" %>
-            </div>
-
-            <div class="media-grid" data-media-grid>
-              <label class="media-option">
-                <%= form.radio_button :featured_media_item_id, "" %>
-                <span class="media-none">None</span>
-              </label>
-
-              <% MediaItem.stored.recent.limit(300).each do |item| %>
-                <label class="media-option" data-filename="<%= item.filename.downcase %>">
-                  <%= form.radio_button :featured_media_item_id, item.id %>
-                  <%= image_tag item.url, loading: "lazy", alt: item.alt_text.to_s,
-                        title: item.filename %>
-                </label>
-              <% end %>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">Excerpt</div>
-        <div class="card-body">
-          <div class="field">
-            <%= form.text_area :excerpt, rows: 5, class: "excerpt-editor", spellcheck: false %>
-            <p class="hint">
-              HTML is allowed and rendered as-is. Left blank, the body is trimmed instead.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <% if post.persisted? %>
-        <div class="card">
-          <div class="card-body">
-            <%# Submits the form at the end of this file, by id. Never button_to
-                here: see the note on that form. %>
-            <%= button_tag "Delete post", type: "submit", form: "delete-post",
-                  class: "btn btn-danger btn-block" %>
-          </div>
-        </div>
-      <% end %>
-    </div>
-
-    <%# Sticky so a long settings panel never scrolls Save out of reach. The
-        toolbar keeps its own copies for when the drawer is shut; the open
-        drawer covers them. %>
-    <footer class="settings-drawer__foot">
-      <%= render "admin/posts/preview_button", form: form, post: post, css_class: "btn btn-secondary" %>
-      <%= form.submit post.persisted? ? "Save post" : "Create post", class: "btn btn-block" %>
-    </footer>
-  </aside>
 <% end %>
 
 <%# Outside the post form, because HTML has no form inside a form. A browser drops
     the inner tag and gives its fields to the outer form, so a button_to in the
-    drawer put a second _method, "delete", into every save: Delete saved the
-    post, and a Save made before Turbo had loaded deleted it. %>
-<% if post.persisted? %>
+    panel put a second _method, "delete", into every save: Delete saved the post,
+    and a Save made before Turbo had loaded deleted it. %>
+<% if saved %>
   <%= form_with url: admin_post_path(post), method: :delete, id: "delete-post",
-        data: { turbo_confirm: "Delete “#{post.title}” permanently?" } do %>
+        data: { turbo_confirm: delete_post_confirm(saved, comments: post.comments.count) } do %>
   <% end %>
 <% end %>

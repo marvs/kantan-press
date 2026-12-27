@@ -1,0 +1,10 @@
+<%# The links under a list, from Admin::Paging. list_path keeps the open filter. %>
+<% if @total_pages > 1 %>
+  <nav class="pager" aria-label="Pages">
+    <span>Page <%= @page %> of <%= @total_pages %></span>
+    <span class="pager__links">
+      <%= link_to "Newer", list_path(@page - 1), class: "btn btn-secondary", rel: "prev" if @page > 1 %>
+      <%= link_to "Older", list_path(@page + 1), class: "btn btn-secondary", rel: "next" if @page < @total_pages %>
+    </span>
+  </nav>
+<% end %>

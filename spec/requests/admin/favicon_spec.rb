@@ -60,14 +60,33 @@ RSpec.describe "Admin::Favicon" do
       post admin_favicon_path, params: { favicon: rack_upload("logo.svg", "<html>not an svg</html>") }
       follow_redirect!
 
-      expect(response.body).to include("not an SVG")
+      expect(Nokogiri::HTML5(response.body).at_css(".flash-alert").text).to eq("That file is not an SVG, whatever it is named.")
       expect(Branding::Favicon.current.extension).to eq(".png")
     end
 
-    it "offers the control on the settings page" do
-      get admin_settings_path
+    describe "on the settings page" do
+      def favicon_panel = Nokogiri::HTML5(response.body).at_css("main form[action='#{admin_favicon_path}']").ancestors("section").first
 
-      expect(response.body).to include('name="favicon"', "Favicon")
+      it "says what it takes, and shows the icon of now" do
+        get admin_settings_path
+
+        expect(favicon_panel.at_css("label[for=favicon]").text).to eq("Icon file")
+        expect(favicon_panel.at_css("input[type=file]").to_h).to include("name" => "favicon", "id" => "favicon", "required" => "required")
+        expect(favicon_panel.text).to include("PNG or SVG, up to 512 KB and 1024 × 1024 pixels.")
+        expect(favicon_panel.at_css("img")["src"]).to eq("/icon.png")
+      end
+
+      it "offers to remove the owner's own icon, but not the one that ships with the app" do
+        get admin_settings_path
+        expect(favicon_panel.text).not_to include("Remove favicon")
+
+        install_favicon
+        Current.reset
+
+        get admin_settings_path
+        expect(favicon_panel.text).to include("Remove favicon")
+        expect(favicon_panel.at_css("img")["src"]).to eq(Branding::Favicon.current.url)
+      end
     end
   end
 end

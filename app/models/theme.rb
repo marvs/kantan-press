@@ -36,6 +36,15 @@ class Theme < ApplicationRecord
     defaults.merge(settings.to_h.compact)
   end
 
+  # The settings as they would be with these form values saved, for the preview.
+  # A value that Save would refuse is left out: these go into the theme's CSS.
+  def settings_with(values)
+    schema = (bundle&.settings_schema || []).index_by(&:key)
+    valid = values.to_h.select { |key, value| schema[key]&.valid_value?(value) }
+
+    settings_with_defaults.merge(valid.to_h { |key, value| [ key, schema[key].cast(value) ] })
+  end
+
   def activate!
     transaction do
       self.class.active.where.not(id: id).update_all(active: false, updated_at: Time.current)

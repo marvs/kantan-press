@@ -2,35 +2,88 @@
      aria-label="Independent theme preview">
   <defs>
     <linearGradient id="photo" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#7a8b99"/>
-      <stop offset="100%" stop-color="#3d4a55"/>
+      <stop offset="0%" stop-color="#8fa3ad"/>
+      <stop offset="100%" stop-color="#37454e"/>
     </linearGradient>
-    <linearGradient id="scrim" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="50%" stop-color="rgba(0,0,0,0.1)"/>
-      <stop offset="100%" stop-color="rgba(0,0,0,0.65)"/>
+    <linearGradient id="photo-two" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c9b79a"/>
+      <stop offset="100%" stop-color="#5a4d42"/>
     </linearGradient>
+    <clipPath id="panel"><rect x="25" y="65" width="350" height="134" rx="7"/></clipPath>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="140%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
   </defs>
 
-  <rect width="400" height="300" fill="#ffffff"/>
+  <!-- The home page at 1280px, drawn to scale. The colours are what the default
+       accent mixes to, see the tokens in assets/theme.css. -->
+  <rect width="400" height="300" fill="#f2f7f3"/>
 
-  <!-- cover image with its scrim, and the title sitting on top of it -->
-  <rect width="400" height="150" fill="url(#photo)"/>
-  <rect width="400" height="150" fill="url(#scrim)"/>
-  <circle cx="26" cy="26" r="11" fill="rgba(255,255,255,0.92)"/>
-  <text x="40" y="112" fill="#ffffff" font-family="PT Sans, Helvetica, sans-serif" font-size="26"
+  <!-- the band: site name, tagline, page links and the search field -->
+  <rect width="400" height="102" fill="#325338"/>
+  <text x="25" y="33" fill="#ffffff" font-family="PT Sans, Helvetica, Arial, sans-serif" font-size="19"
         font-weight="700" letter-spacing="-0.5">Kantan Dev</text>
-  <text x="40" y="132" fill="rgba(255,255,255,0.73)" font-family="PT Sans, Helvetica, sans-serif"
-        font-size="10">Marvs · in AI · 1,337 Words</text>
-
-  <!-- the reading column below it -->
-  <g fill="#383838">
-    <rect x="40" y="176" width="320" height="7" rx="3" opacity="0.75"/>
-    <rect x="40" y="191" width="320" height="7" rx="3" opacity="0.75"/>
-    <rect x="40" y="206" width="238" height="7" rx="3" opacity="0.75"/>
+  <rect x="25" y="42" width="78" height="4" rx="2" fill="#ffffff" opacity="0.6"/>
+  <g fill="#ffffff" opacity="0.8">
+    <rect x="269" y="21" width="16" height="4" rx="2"/>
+    <rect x="292" y="21" width="30" height="4" rx="2"/>
+    <rect x="329" y="21" width="13" height="4" rx="2"/>
   </g>
-  <rect x="40" y="228" width="120" height="9" rx="3" fill="#333332"/>
-  <g fill="#383838">
-    <rect x="40" y="250" width="320" height="7" rx="3" opacity="0.75"/>
-    <rect x="40" y="265" width="280" height="7" rx="3" opacity="0.75"/>
+  <rect x="269" y="33.5" width="106" height="14" rx="1.5" fill="none" stroke="#ffffff" stroke-opacity="0.55"/>
+  <rect x="274" y="38.5" width="32" height="4" rx="2" fill="#ffffff" opacity="0.6"/>
+  <g fill="none" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round">
+    <circle cx="366" cy="39.8" r="2.3"/>
+    <path d="M367.8 41.6l1.8 1.8"/>
+  </g>
+
+  <!-- the newest post, on a panel that overlaps the band -->
+  <rect x="33" y="80" width="334" height="126" rx="8" fill="#16281a" opacity="0.28" filter="url(#soft)"/>
+  <g clip-path="url(#panel)">
+    <rect x="25" y="65" width="350" height="134" fill="#ffffff"/>
+    <rect x="25" y="65" width="197" height="134" fill="url(#photo)"/>
+    <path d="M25 172l46-38 34 25 41-46 76 62v24H25z" fill="#26323a" opacity="0.55"/>
+    <circle cx="176" cy="92" r="9" fill="#ffffff" opacity="0.5"/>
+  </g>
+  <rect x="236" y="81" width="66" height="4" rx="2" fill="#3c6a45"/>
+  <text x="236" y="102" fill="#2c302d" font-family="PT Sans, Helvetica, Arial, sans-serif" font-size="12.5"
+        font-weight="700" letter-spacing="-0.2">The newest post</text>
+  <rect x="236" y="109" width="52" height="3.5" rx="1.75" fill="#59615b" opacity="0.7"/>
+  <g fill="#2c302d" opacity="0.72">
+    <rect x="236" y="122" width="120" height="4" rx="2"/>
+    <rect x="236" y="131" width="114" height="4" rx="2"/>
+    <rect x="236" y="140" width="122" height="4" rx="2"/>
+    <rect x="236" y="149" width="74" height="4" rx="2"/>
+  </g>
+  <rect x="236" y="165" width="50" height="15" rx="1.5" fill="#325338"/>
+  <rect x="243" y="170.5" width="36" height="4" rx="2" fill="#ffffff"/>
+
+  <!-- recent posts: one with a cover, and one without, which shows its date -->
+  <text x="25" y="227" fill="#2c302d" font-family="PT Sans, Helvetica, Arial, sans-serif" font-size="8.5"
+        font-weight="700">Recent</text>
+  <rect x="25" y="235" width="117.5" height="80" rx="1.5" fill="url(#photo-two)"/>
+  <rect x="152.75" y="235.25" width="117" height="80" rx="1.5" fill="#ffffff" stroke="#cad8cc" stroke-width="0.5"/>
+  <text x="211.2" y="275" fill="#2c302d" font-family="PT Serif, Georgia, Times New Roman, serif" font-size="14"
+        text-anchor="middle">Jul 30</text>
+
+  <!-- topics, the largest first -->
+  <text x="292.5" y="227" fill="#2c302d" font-family="PT Sans, Helvetica, Arial, sans-serif" font-size="8.5"
+        font-weight="700">Topics</text>
+  <g fill="#2c302d" opacity="0.72">
+    <rect x="292.5" y="237" width="44" height="4" rx="2"/>
+    <rect x="292.5" y="254" width="36" height="4" rx="2"/>
+    <rect x="292.5" y="271" width="40" height="4" rx="2"/>
+    <rect x="292.5" y="288" width="22" height="4" rx="2"/>
+  </g>
+  <g fill="#cad8cc">
+    <rect x="292.5" y="245" width="82.5" height="1.2"/>
+    <rect x="292.5" y="262" width="82.5" height="1.2"/>
+    <rect x="292.5" y="279" width="82.5" height="1.2"/>
+    <rect x="292.5" y="296" width="82.5" height="1.2"/>
+  </g>
+  <g fill="#57ad68">
+    <rect x="292.5" y="245" width="82.5" height="1.2"/>
+    <rect x="292.5" y="262" width="65" height="1.2"/>
+    <rect x="292.5" y="279" width="43" height="1.2"/>
+    <rect x="292.5" y="296" width="30" height="1.2"/>
   </g>
 </svg>

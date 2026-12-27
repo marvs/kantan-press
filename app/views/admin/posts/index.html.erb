@@ -1,69 +1,73 @@
 <% content_for :title, "Posts" %>
+<%# An action returns to the row it was on, not to the top of the page. %>
+<% turbo_refreshes_with scroll: :preserve %>
 
-<div class="admin-head">
+<header class="page-head">
   <h1>Posts</h1>
-  <%= link_to "New post", new_admin_post_path, class: "btn" %>
-</div>
+  <%= link_to new_admin_post_path, class: "btn" do %><%= admin_icon :plus %>New post<% end %>
+</header>
 
-<div class="filters">
-  <%= link_to "All (#{@counts.values.sum})", admin_posts_path,
-        class: params[:status].blank? ? "active" : nil %>
-  <% Post.statuses.each_key do |status| %>
-    <%= link_to "#{status.humanize} (#{@counts.fetch(status, 0)})",
-          admin_posts_path(status: status),
-          class: params[:status] == status ? "active" : nil %>
-  <% end %>
+<% if @drafts.any? %>
+  <section class="drafts" aria-labelledby="drafts">
+    <h2 id="drafts">Continue writing</h2>
 
-  <%= form_with url: admin_posts_path, method: :get, class: "filter-search" do |form| %>
-    <%= form.hidden_field :status, value: params[:status] %>
-    <%= form.text_field :q, value: params[:q], placeholder: "Search titles…" %>
+    <div class="drafts__grid">
+      <% @drafts.each do |post| %>
+        <% text = KantanPress::PlainText.call(post.content) %>
+        <%= link_to edit_admin_post_path(post), class: "draft" do %>
+          <span class="draft__title"><%= post.title %></span>
+          <span class="draft__text"><%= first_sentence(text) %></span>
+          <span class="draft__note"><%= pluralize(text.split.size, "word") %>, edited <%= friendly_time(post.updated_at) %></span>
+        <% end %>
+      <% end %>
+    </div>
+  </section>
+<% end %>
+
+<div class="list-head">
+  <nav class="tabs" aria-label="Filter by status">
+    <%= list_tab "All", @counts.values.sum, admin_posts_path, current: @status.nil? %>
+    <%= list_tab "Published", @counts.fetch("published", 0), admin_posts_path(status: "published"), current: @status == "published" %>
+    <%= list_tab "Drafts", @counts.fetch("draft", 0), admin_posts_path(status: "draft"), current: @status == "draft" %>
+  </nav>
+
+  <%= form_with url: admin_posts_path, method: :get, class: "list-search" do |form| %>
+    <%= form.hidden_field :status, value: @status if @status %>
+    <%= form.label :q, "Search titles", class: "visually-hidden" %>
+    <%= form.search_field :q, value: @query, placeholder: "Search titles", class: "control" %>
   <% end %>
 </div>
 
 <% if @posts.any? %>
-  <table class="index">
-    <thead>
-      <tr>
-        <th>Title</th>
-        <th>Status</th>
-        <th>Categories</th>
-        <th>Published</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      <% @posts.each do |post| %>
+  <div class="panel table-panel">
+    <table class="table list-table">
+      <thead>
         <tr>
-          <td>
-            <%= link_to post.title, edit_admin_post_path(post) %>
-            <% if post.type_page? %><span class="pill pill-draft">Page</span><% end %>
-            <div class="muted mono">/<%= post.slug %></div>
-          </td>
-          <td><%= status_pill(post.status) %></td>
-          <td class="muted"><%= post.categories.map(&:name).join(", ").presence || "—" %></td>
-          <td class="muted">
-            <%= post.published_at ? l(post.published_at.to_date, format: :long) : "—" %>
-          </td>
-          <td>
-            <div class="row-actions">
-              <% if post.published? %>
-                <%= link_to "View", post_path(post.slug), class: "btn btn-secondary btn-small",
-                      target: "_blank", rel: "noopener" %>
-                <%= button_to "Unpublish", unpublish_admin_post_path(post), method: :patch,
-                      class: "btn btn-secondary btn-small" %>
-              <% else %>
-                <%= button_to "Publish", publish_admin_post_path(post), method: :patch,
-                      class: "btn btn-small" %>
-              <% end %>
-            </div>
-          </td>
+          <th scope="col">Post</th>
+          <th scope="col">Topics</th>
+          <th scope="col">Status</th>
+          <th scope="col">Published</th>
+          <th scope="col" class="cell-actions">Actions</th>
         </tr>
-      <% end %>
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        <%= render partial: "admin/posts/row", collection: @posts, as: :post %>
+      </tbody>
+    </table>
+  </div>
+
+  <%= render "admin/shared/pager" %>
 <% else %>
-  <div class="card"><div class="card-body empty">
-    No posts yet. <%= link_to "Import a WordPress export", new_admin_import_path %> or
-    <%= link_to "write one", new_admin_post_path %>.
-  </div></div>
+  <p class="panel empty">
+    <% if @query.present? %>
+      No titles match “<%= @query %>”. <%= link_to "Clear search", admin_posts_path(status: @status) %>
+    <% elsif @status == "draft" %>
+      No drafts.
+    <% elsif @status == "published" %>
+      Nothing is published yet.
+    <% else %>
+      No posts yet. <%= link_to "Write the first one", new_admin_post_path %>, or
+      <%= link_to "import a WordPress export", new_admin_import_path %>.
+    <% end %>
+  </p>
 <% end %>

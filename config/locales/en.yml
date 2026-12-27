@@ -30,6 +30,11 @@
 en:
   hello: "Hello world"
 
+  # "May 6, 2026", as the theme writes it. Rails' own long date is "May 06, 2026".
+  date:
+    formats:
+      long: "%B %-d, %Y"
+
   # The words the comment form uses, so an error reads "Name can't be blank"
   # rather than "Author name can't be blank".
   activerecord:

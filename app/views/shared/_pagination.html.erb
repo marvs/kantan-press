@@ -1,0 +1,9 @@
+<%# The links under a list of posts, in the views the app renders itself.
+    @pagination is the drop a theme gets, from PostListing#list_posts. %>
+<% if @pagination.total_pages > 1 %>
+  <nav class="pagination">
+    <span><%= link_to "← Newer", @pagination.previous_url if @pagination.previous_url %></span>
+    <span class="muted">Page <%= @pagination.current_page %> of <%= @pagination.total_pages %></span>
+    <span><%= link_to "Older →", @pagination.next_url if @pagination.next_url %></span>
+  </nav>
+<% end %>

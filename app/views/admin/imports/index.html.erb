@@ -1,27 +1,33 @@
 <% content_for :title, "Imports" %>
 
-<div class="admin-head">
+<header class="page-head">
   <h1>Imports</h1>
-  <%= link_to "New import", new_admin_import_path, class: "btn" %>
-</div>
+  <%= link_to new_admin_import_path, class: "btn" do %><%= admin_icon :plus %>New import<% end %>
+</header>
 
 <% if @imports.any? %>
-  <table class="index">
-    <thead><tr><th>File</th><th>Status</th><th>Summary</th><th>Started</th><th></th></tr></thead>
-    <tbody>
-      <% @imports.each do |import| %>
+  <div class="panel table-panel imports">
+    <table class="table list-table">
+      <thead>
         <tr>
-          <td class="mono"><%= import.filename %></td>
-          <td><%= status_pill(import.status) %></td>
-          <td class="muted"><%= import_summary(import) %></td>
-          <td class="muted"><%= import.started_at ? l(import.started_at, format: :short) : "—" %></td>
-          <td><%= link_to "Details", admin_import_path(import) %></td>
+          <th scope="col">File</th>
+          <th scope="col">Added</th>
+          <th scope="col">Status</th>
+          <th scope="col">Started</th>
         </tr>
-      <% end %>
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        <% @imports.each do |import| %>
+          <tr>
+            <th scope="row" class="cell-main"><%= link_to import.filename, admin_import_path(import), class: "row-title" %></th>
+            <td class="cell-more"><%= import_summary(import) || tag.span(import.failed? ? "Nothing" : "Not yet", class: "table__blank") %></td>
+            <td class="cell-status"><%= import_status(import) %></td>
+            <td class="cell-date"><%= import.started_at ? friendly_time(import.started_at) : tag.span("Not yet", class: "table__blank") %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
 <% else %>
-  <div class="card"><div class="card-body empty">
-    Nothing imported yet. <%= link_to "Upload a WordPress export", new_admin_import_path %>.
-  </div></div>
+  <p class="panel empty imports">Nothing imported yet. <%= link_to "Import a WordPress export", new_admin_import_path %></p>
 <% end %>

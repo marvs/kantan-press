@@ -57,13 +57,50 @@
   </head>
 
   <body>
+    {%- assign pages = site.pages %}
+
+    {%- comment -%}
+      The slim bar above everything but the home page, which opens on the full
+      masthead in index.liquid. A post or a page sets post, an archive or a
+      search sets archive, and the home page sets neither.
+
+      Two pages are only in the footer. A reader looks for the privacy page
+      there, and the owner wants Book Recommendations out of the header. On a
+      phone the bar keeps the name and the search icon, and the footer has every
+      page.
+    {%- endcomment %}
+    {%- if post or archive %}
+    <header class="site-bar band">
+      <div class="wrap site-bar__inner">
+        <p class="site-bar__title"><a href="{{ site.url }}">{{ site.title }}</a></p>
+        <nav class="site-bar__nav" aria-label="Pages">
+          {%- for item in pages %}
+          {%- unless item.slug contains "privacy" or item.slug == "book-recommendations" %}
+          <a href="{{ item.url }}"{% if post.url == item.url %} aria-current="page"{% endif %}>{{ item.title }}</a>
+          {%- endunless %}
+          {%- endfor %}
+          {%- unless search %}
+          <a class="site-bar__search" href="{{ site.search_url }}" aria-label="Search">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          </a>
+          {%- endunless %}
+        </nav>
+      </div>
+    </header>
+    {%- endif %}
+
     {{ content_for_layout }}
 
-    <footer class="site-footer">
-      <div class="wrap">
-        <a href="{{ site.url }}">{{ site.title }}</a> ·
-        <a href="{{ site.feed_url }}">Feed</a> ·
-        Powered by <a href="https://github.com/marvs/kantan-press" target="_blank" rel="noopener">Kantan Press</a>
+    <footer class="site-footer band">
+      <div class="wrap site-footer__inner">
+        <p class="site-footer__title"><a href="{{ site.url }}">{{ site.title }}</a></p>
+        <nav class="site-footer__nav" aria-label="Footer">
+          {%- for item in pages %}
+          <a href="{{ item.url }}">{{ item.title }}</a>
+          {%- endfor %}
+          <a href="{{ site.feed_url }}">Feed</a>
+        </nav>
+        <p class="site-footer__credit">Powered by <a href="https://github.com/marvs/kantan-press" target="_blank" rel="noopener">Kantan Press</a></p>
       </div>
     </footer>
   </body>

@@ -1,0 +1,54 @@
+<%# The featured image: one from the library, or a new file. The form sends both
+    fields and a new file wins, so media_picker.js empties the file field when a
+    library image is chosen after it.
+
+    Locals: form, post. %>
+<% image = post.featured_media_item %>
+<section class="post-settings__part" data-image-picker>
+  <h2>Featured image</h2>
+
+  <div class="cover-preview" data-image-preview>
+    <% if image&.stored? %>
+      <%= image_tag image.url, alt: "Current featured image" %>
+    <% else %>
+      <%= image ? media_waiting_text(image) : "No image" %>
+    <% end %>
+  </div>
+  <p class="hint" data-image-note hidden></p>
+
+  <div class="side-by-side">
+    <button type="button" class="btn btn-secondary" data-image-choose aria-haspopup="dialog">Choose image</button>
+    <%= form.file_field :featured_image, accept: "image/*", class: "visually-hidden", data: { image_file: true } %>
+    <%= form.label :featured_image, "Upload", class: "btn btn-secondary" %>
+  </div>
+
+  <%# In the form, because its radio buttons are one of the form's fields. The
+      images load once the dialog is open, as they come into view. %>
+  <dialog class="image-dialog" aria-labelledby="image-dialog-title" data-image-dialog>
+    <header class="image-dialog__head">
+      <h2 id="image-dialog-title">Choose image</h2>
+      <div class="image-dialog__filter">
+        <label for="image-filter">Filter by file name</label>
+        <input type="search" id="image-filter" class="control" autocomplete="off" data-image-filter>
+      </div>
+      <button type="button" class="btn btn-secondary" data-image-close>Close</button>
+    </header>
+
+    <div class="image-dialog__grid">
+      <label class="image-option">
+        <%= form.radio_button :featured_media_item_id, "" %>
+        <span class="image-option__none">No image</span>
+      </label>
+
+      <% images_to_choose_from(post).each do |item| %>
+        <label class="image-option" data-filename="<%= item.filename.downcase %>">
+          <%= form.radio_button :featured_media_item_id, item.id %>
+          <%= image_tag item.url, loading: "lazy", alt: "" %>
+          <span class="image-option__name"><%= item.filename %></span>
+        </label>
+      <% end %>
+    </div>
+
+    <p class="image-dialog__nothing" data-image-nothing hidden>No file names match.</p>
+  </dialog>
+</section>

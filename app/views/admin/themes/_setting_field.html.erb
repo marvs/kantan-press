@@ -1,28 +1,53 @@
-<%# One settings field, dispatched on the type the theme declared in theme.json.
-    Values are validated by Theme against the same schema, so this only decides
-    what the control looks like. %>
-<div class="field">
-  <% case setting.type %>
-  <% when "boolean" %>
-    <label style="font-weight:400">
-      <%= hidden_field_tag "settings[#{setting.key}]", "0", id: nil %>
-      <%= check_box_tag "settings[#{setting.key}]", "1", value, id: "setting_#{setting.key}" %>
+<%# One setting, with the control for the type the theme declared in theme.json.
+    Theme checks the values against the same schema, so this only decides what
+    the control looks like.
+
+    data-preview-view names the page that shows the setting: a change to it opens
+    that page in the preview. %>
+<% name = "settings[#{setting.key}]" %>
+<% id = "setting_#{setting.key}" %>
+<% note = tag.p(setting.description, class: "hint", id: "#{id}_note") if setting.description %>
+<% described_by = { describedby: ("#{id}_note" if note) } %>
+<% shown_on = { preview_view: setting.preview } %>
+
+<% if setting.type == "boolean" %>
+  <div <%= tag.attributes(class: "setting", data: shown_on) %>>
+    <%# The hidden "0" is what an unticked box sends. %>
+    <%= hidden_field_tag name, "0", id: nil %>
+    <label class="check">
+      <%= check_box_tag name, "1", value, id: id, aria: described_by %>
       <%= setting.label %>
     </label>
-  <% when "select" %>
-    <%= label_tag "setting_#{setting.key}", setting.label %>
-    <%= select_tag "settings[#{setting.key}]",
-          options_for_select(setting.options.map { |option| [ option.label, option.value ] }, value),
-          id: "setting_#{setting.key}" %>
-  <% when "color" %>
-    <%= label_tag "setting_#{setting.key}", setting.label %>
-    <div class="setting-color">
-      <%= color_field_tag "settings[#{setting.key}]", value, id: "setting_#{setting.key}" %>
-      <span class="mono"><%= value %></span>
-    </div>
-  <% end %>
+    <%= note %>
+  </div>
+<% else %>
+  <fieldset <%= tag.attributes(class: "setting", data: shown_on, aria: described_by) %>>
+    <legend><%= setting.label %></legend>
+    <%= note %>
 
-  <% if setting.description.present? %>
-    <p class="hint"><%= setting.description %></p>
-  <% end %>
-</div>
+    <% if setting.type == "color" %>
+      <div class="setting__colours">
+        <%# They set the picker, and the picker is what the form sends. %>
+        <% setting.options.each do |option| %>
+          <button type="button" class="swatch" value="<%= option.value %>" style="background: <%= option.value %>"
+                  title="<%= option.label %>" aria-label="<%= option.label %>" aria-pressed="<%= option.value == value %>"></button>
+        <% end %>
+        <%= label_tag id, "Pick any colour", class: "visually-hidden" %>
+        <%= color_field_tag name, value, id: id, class: "colour-picker" %>
+      </div>
+    <% elsif setting.options.size <= 4 %>
+      <div class="segments">
+        <% setting.options.each do |option| %>
+          <label>
+            <%= radio_button_tag name, option.value, option.value == value %>
+            <%# The admin has this font, so the choice can show it. %>
+            <%= tag.span(option.label, class: ("is-serif" if option.label == "PT Serif")) %>
+          </label>
+        <% end %>
+      </div>
+    <% else %>
+      <%= select_tag name, options_for_select(setting.options.map { |option| [ option.label, option.value ] }, value),
+            id: id, class: "control", aria: { label: setting.label } %>
+    <% end %>
+  </fieldset>
+<% end %>

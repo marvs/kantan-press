@@ -29,10 +29,30 @@ RSpec.describe Tag do
     end
 
     # WordPress lets the author choose a tag's slug, so an import can bring one.
-    it "finds such a tag by its name when it exists already" do
+    # By the slug alone, "LLM" would make a second tag of that name.
+    it "finds a tag by its name when it has a slug of its own" do
       japan = create(:tag, name: "日本", slug: "japan")
+      llm = create(:tag, name: "LLM", slug: "local-llm")
 
-      expect(described_class.from_names("日本")).to eq([ japan ])
+      expect(described_class.from_names("日本, LLM, llm")).to eq([ japan, llm ])
+    end
+
+    it "takes a tag it was given before another of the same name" do
+      create(:tag, name: "Ruby", slug: "ruby")
+      given = create(:tag, name: "ruby", slug: "ruby-2")
+
+      expect(described_class.from_names("RUBY", preferred: [ given ])).to eq([ given ])
+    end
+  end
+
+  describe ".in_use" do
+    it "gives the tags that posts have, the most used first" do
+      ruby, kamal, linux = %w[Ruby Kamal Linux].map { |name| create(:tag, name: name) }
+      create(:tag, name: "Nobody")
+      create(:post, tags: [ ruby, linux ])
+      create(:post, tags: [ ruby, kamal ])
+
+      expect(described_class.in_use.pluck(:name)).to eq(%w[Ruby Kamal Linux])
     end
   end
 end

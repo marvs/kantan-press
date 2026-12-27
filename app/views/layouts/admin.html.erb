@@ -7,37 +7,49 @@
     <%= csp_meta_tag %>
 
     <%= site_favicon_tag %>
-    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
     <%= yield :head %>
+    <%# Last, so that a rule here wins over one of the same weight in the
+        stylesheets that come with the block editor. %>
+    <%= stylesheet_link_tag "fonts", "admin", "data-turbo-track": "reload" %>
   </head>
 
   <body class="admin">
-    <header class="admin-bar">
-      <a class="admin-brand" href="<%= admin_root_path %>">Kantan Press</a>
-      <nav class="admin-nav">
-        <%= link_to "Posts", admin_posts_path, class: admin_nav_class("posts") %>
-        <%= link_to "Media", admin_media_items_path, class: admin_nav_class("media_items") %>
-        <%= link_to admin_comments_path, class: admin_nav_class("comments") do %>Comments<%= held_comments_badge %><% end %>
-        <%= link_to "Themes", admin_themes_path, class: admin_nav_class("themes") %>
-        <%= link_to "Import", admin_imports_path, class: admin_nav_class("imports") %>
-        <%= link_to "Settings", admin_settings_path, class: admin_nav_class("settings") %>
-      </nav>
-      <div class="admin-account">
-        <a href="<%= root_path %>" target="_blank" rel="noopener">View site</a>
-        <%= link_to "Profile", admin_profile_path %>
-        <%= button_to "Sign out", session_path, method: :delete, class: "linkish" %>
-      </div>
-    </header>
+    <%# A wrapper rather than the body itself: the block editor and Turbo add
+        elements of their own to the body, and each would take a grid cell. %>
+    <div class="frame">
+      <header class="rail">
+        <div class="rail__inner">
+          <div class="rail__site">
+            <p class="rail__name"><%= KantanPress::Config.site_title %></p>
+            <%= link_to "View site", root_path, target: "_blank", rel: "noopener" %>
+          </div>
 
-    <% if flash[:notice].present? || flash[:alert].present? %>
-      <div class="flash <%= flash[:alert].present? ? 'flash-alert' : 'flash-notice' %>">
-        <%= flash[:alert].presence || flash[:notice] %>
-      </div>
-    <% end %>
+          <nav class="rail__nav" aria-label="Admin">
+            <%= rail_link "Posts", admin_posts_path, "posts", icon: :posts %>
+            <%= rail_link "Media", admin_media_items_path, "media_items", icon: :media %>
+            <%= rail_link safe_join([ "Comments", held_comments_badge ]), admin_comments_path, "comments", icon: :comments %>
+            <%= rail_link "Themes", admin_themes_path, "themes", icon: :themes %>
+            <%= rail_link "Import", admin_imports_path, "imports", icon: :import %>
+            <%= rail_link "Settings", admin_settings_path, "settings", icon: :settings %>
+          </nav>
 
-    <main class="admin-main <%= content_for(:admin_main_class) %>">
-      <%= yield %>
-    </main>
+          <div class="rail__account">
+            <%= rail_link "Profile", admin_profile_path, "profiles" %>
+            <%= button_to "Sign out", session_path, method: :delete %>
+          </div>
+        </div>
+      </header>
+
+      <main class="admin-main <%= content_for(:admin_main_class) %>">
+        <% if flash[:alert].present? %>
+          <p class="flash flash-alert" role="alert"><%= flash[:alert] %></p>
+        <% elsif flash[:notice].present? %>
+          <p class="flash flash-notice" role="status"><%= flash[:notice] %></p>
+        <% end %>
+
+        <%= yield %>
+      </main>
+    </div>
   </body>
 </html>

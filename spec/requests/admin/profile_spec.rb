@@ -10,13 +10,6 @@ RSpec.describe "Admin::Profile" do
   context "when signed in" do
     let!(:user) { sign_in(create(:user, email_address: "me@example.com")) }
 
-    it "is linked from the header's account area, beside Sign out" do
-      get admin_posts_path
-
-      account = response.body[%r{<div class="admin-account">.*?</div>}m]
-      expect(account).to include(%(href="#{admin_profile_path}"), "Sign out")
-    end
-
     it "shows three forms, each saving on its own" do
       get admin_profile_path
 
@@ -25,6 +18,33 @@ RSpec.describe "Admin::Profile" do
         %(action="#{email_admin_profile_path}"),
         %(action="#{password_admin_profile_path}")
       )
+    end
+
+    def page = Nokogiri::HTML5(response.body)
+    def form(path) = page.at_css("main form[action='#{path}']")
+
+    # What the page says of a field: its error, or else its hint.
+    def note(id)
+      field = page.at_css("##{id}")
+      page.at_css("##{field["aria-describedby"]}")&.text&.squish if field["aria-describedby"]
+    end
+
+    it "says what each form is for, and names its button after what it does" do
+      get admin_profile_path
+
+      forms = [ admin_profile_path, email_admin_profile_path, password_admin_profile_path ].map { |path| form(path) }
+      expect(forms.map { |each| each.at_css("h2").text }).to eq([ "Display name", "Email address", "Password" ])
+      expect(forms.map { |each| each.css("[type=submit]").map { |button| button["value"] } })
+        .to eq([ [ "Save display name" ], [ "Change email address" ], [ "Change password" ] ])
+    end
+
+    # There is no reset link to find, so the page has to say so before the
+    # password is lost.
+    it "says what to do about a forgotten password" do
+      get admin_profile_path
+
+      expect(form(password_admin_profile_path).text.squish)
+        .to include("Kantan Press sends no email, so there is no reset link.", "Rails console on the server")
     end
 
     # So a password manager offers the saved password in one field and
@@ -47,7 +67,8 @@ RSpec.describe "Admin::Profile" do
         patch admin_profile_path, params: { profile: { display_name: "a" * 101 } }
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include("Display name is too long", "a" * 101)
+        expect(note("profile_display_name")).to eq("Display name is too long (maximum is 100 characters).")
+        expect(page.at_css("#profile_display_name")["value"]).to eq("a" * 101)
         expect(user.reload.display_name).to be_nil
       end
     end
@@ -66,7 +87,8 @@ RSpec.describe "Admin::Profile" do
               params: { email_change: { email_address: "new@example.com", current_password: "wrong" } }
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include("Current password is not correct", 'value="new@example.com"')
+        expect(note("email_change_current_password")).to eq("Current password is not correct.")
+        expect(page.at_css("#email_change_email_address")["value"]).to eq("new@example.com")
         # Both forms have a current-password field; the error belongs only to
         # the one that was submitted.
         expect(response.body.scan("Current password is not correct").size).to eq(1)
@@ -107,7 +129,7 @@ RSpec.describe "Admin::Profile" do
         change_password(current: "wrong")
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include("Current password is not correct")
+        expect(note("password_change_current_password")).to eq("Current password is not correct.")
         expect(user.reload.authenticate(AuthenticationHelpers::PASSWORD)).to be_truthy
       end
 
@@ -115,7 +137,8 @@ RSpec.describe "Admin::Profile" do
         change_password(confirmation: "something-else")
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include("The new passwords don&#39;t match. Type the same one in both fields.")
+        expect(note("password_change_password_confirmation"))
+          .to eq("The new passwords don't match. Type the same one in both fields.")
       end
 
       # The page is re-rendered on failure; it must never echo a password back.

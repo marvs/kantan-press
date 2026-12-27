@@ -1,4 +1,5 @@
 class PostsController < ApplicationController
+  include HomeRendering
   include PostRendering
 
   allow_unauthenticated_access
@@ -9,20 +10,7 @@ class PostsController < ApplicationController
       return redirect_to post_path(post.slug), status: :moved_permanently
     end
 
-    per_page = KantanPress::Config.posts_per_page
-    @page = [ params[:page].to_i, 1 ].max
-    @posts = Post.live.type_post.newest_first.includes(:author, :categories, :featured_media_item)
-                 .offset((@page - 1) * per_page).limit(per_page)
-    @total_pages = (Post.live.type_post.count / per_page.to_f).ceil
-
-    render_themed("index", fallback: :index,
-                  page: Themes::Drops::PageDrop.new(
-                    title: KantanPress::Config.site_title,
-                    description: KantanPress::Config.site_description,
-                    canonical_url: @page > 1 ? root_url(page: @page) : root_url
-                  ),
-                  posts: post_drops(@posts),
-                  pagination: pagination_drop(@page, @total_pages) { |page| root_path(page: page) })
+    render_home
   end
 
   def show

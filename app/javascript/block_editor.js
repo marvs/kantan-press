@@ -46,20 +46,24 @@
           options.onFileChange([media]);
         })
         .catch(function (error) {
-          if (options.onError) {
-            options.onError({ code: "UPLOAD_ERROR", message: error.message, file: file });
-          }
+          // A block passes the reason on to a list of notices that the library
+          // never puts on the page, so the author learns it here.
+          window.alert(file.name + " was not uploaded. " + error.message);
+          if (options.onError) options.onError(error.message);
         });
     });
   }
 
   var SETTINGS = {
     iso: {
-      // "Top toolbar" stays offered in the menu so it can be turned on, but it
-      // is off by default: when the block toolbar is docked in the header the
-      // library renders <BlockToolbar hideDragHandle />, which removes the drag
-      // grip and the between-blocks inserter that WordPress users expect.
-      moreMenu: { editor: true, fullscreen: false, preview: false, topToolbar: true },
+      // The block toolbar floats at the block. Docked in the header, the library
+      // renders <BlockToolbar hideDragHandle />, which removes the drag grip and
+      // the between-blocks inserter that WordPress users expect.
+      //
+      // No "more" menu: its one entry here would be "Top toolbar", which docks a
+      // toolbar with two buttons and leaves the floating one where it is. The
+      // library hands the new setting on one level too deep for it to be read.
+      moreMenu: false,
       defaultPreferences: { fixedToolbar: false },
 
       // Popovers rather than docked sidebars. The admin form already owns the
@@ -87,9 +91,7 @@
     var toggle = document.querySelector("[data-toggle-source]");
     if (!toggle) return;
 
-    toggle.addEventListener("click", function (event) {
-      event.preventDefault();
-
+    toggle.addEventListener("click", function () {
       // attachEditor inserts its own element directly after the textarea.
       var editor = textarea.nextSibling;
       var showingSource = textarea.style.display !== "none";
@@ -106,6 +108,9 @@
     var textarea = document.getElementById("post_content");
     if (!textarea || textarea.dataset.editorAttached === "true") return;
 
+    var placeholder = document.querySelector("[data-editor-placeholder]");
+    if (placeholder) placeholder.remove();
+
     if (!window.wp || typeof window.wp.attachEditor !== "function") {
       console.error("Block editor bundle did not load; leaving the raw textarea in place.");
       textarea.style.display = "block";
@@ -115,9 +120,6 @@
     textarea.dataset.editorAttached = "true";
     window.wp.attachEditor(textarea, SETTINGS);
     wireSourceToggle(textarea);
-
-    var placeholder = document.querySelector("[data-editor-placeholder]");
-    if (placeholder) placeholder.remove();
   }
 
   document.addEventListener("DOMContentLoaded", attach);

@@ -21,7 +21,7 @@ Rails.application.routes.draw do
     # for a new one. show only redirects; see the controller.
     resource :post_preview, only: [ :show, :create ]
 
-    resources :media_items, only: [ :index, :destroy ] do
+    resources :media_items, only: [ :index, :show, :destroy ] do
       member { post :retry_fetch }
       collection do
         post :retry_all_failed
@@ -31,6 +31,8 @@ Rails.application.routes.draw do
 
     resources :themes, only: [ :index, :create, :edit, :update, :destroy ], param: :slug do
       member { post :activate }
+      # The site in this theme, for the frame on its settings page.
+      resource :preview, only: :show, controller: "theme_previews"
     end
 
     resources :imports, only: [ :index, :new, :create, :show ]

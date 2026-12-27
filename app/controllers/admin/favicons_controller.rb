@@ -3,7 +3,7 @@ module Admin
     def create
       result = Branding::FaviconUploader.call(params[:favicon])
 
-      return redirect_to(admin_settings_path, alert: result.errors.first) unless result.success?
+      return redirect_to(admin_settings_path, alert: as_sentence(result.errors.first)) unless result.success?
 
       redirect_to admin_settings_path, notice: "Favicon updated."
     end

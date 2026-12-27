@@ -1,72 +1,109 @@
 {%- comment -%}
   Shared by category, tag and month archives. The controller passes the heading
-  in archive.title, so this template does not need to know which it is.
+  in archive.title, so this template does not need to know which it is, except
+  that a month already says its year.
 {%- endcomment -%}
 
-<header class="site-header">
-  <div class="wrap">
-    <p class="site-title"><a href="{{ site.url }}">{{ site.title }}</a></p>
-
-    {% if site.description != blank %}<p class="site-description">{{ site.description }}</p>{% endif %}
-
-    <nav class="site-nav">
-      {%- for category in site.categories %}
-        <a href="{{ category.url }}">{{ category.name }} <span class="site-nav__count">{{ category.post_count }}</span></a>
-      {%- endfor %}
-    </nav>
-  </div>
-</header>
-
 <main class="site-main">
-  <div class="wrap">
-    <header class="page-header">
-      <h1 class="page-title">{{ archive.title }}</h1>
-      {% if archive.description != blank %}
-        <p class="page-description">{{ archive.description }}</p>
-      {% endif %}
-    </header>
-
-    {% if posts.size > 0 %}
-      <div class="post-list">
-        {% for post in posts %}
-          <article class="post-summary">
-            {%- comment -%}
-              One plate for every entry. When the post has a cover the image sits
-              behind a darkened field with the date stamped over it; when it has
-              none the same plate carries the date on tint. That is what keeps an
-              image-less post from reading as a hole in the column.
-
-              aria-hidden because the title beside it links to the same post: a
-              screen reader or a keyboard user should meet one link per entry.
-            {%- endcomment -%}
-            <a class="post-summary__plate{% if post.featured_image %} post-summary__plate--photo{% endif %}"
-               href="{{ post.url }}" aria-hidden="true" tabindex="-1">
-              {% if post.featured_image %}
-                <img src="{{ post.featured_image.url }}" alt="" loading="lazy" decoding="async">
-              {% endif %}
-              {% if post.published_at %}
-                <span class="dateline">
-                  <span class="dateline__month">{{ post.published_at | date: "%b" }}</span>
-                  <span class="dateline__year">{{ post.published_at | date: "%Y" }}</span>
-                </span>
-              {% endif %}
-            </a>
-
-            <div class="post-summary__text">
-              <h2 class="entry-title"><a href="{{ post.url }}">{{ post.title }}</a></h2>
-
-              <div class="entry-meta">
-                {%- if post.published_at %}<span>{{ post.published_at | date: "%B %-d, %Y" }}</span>{% endif -%}
-              </div>
-
-              <p class="post-summary__excerpt">{{ post.excerpt_html }}</p>
-              <a class="more-link" href="{{ post.url }}">Continue reading &rarr;</a>
-            </div>
-          </article>
-        {% endfor %}
+  <header class="page-band band">
+    <div class="wrap">
+      <div class="page-band__title">
+        <h1 class="page-title">{{ archive.title }}</h1>
+        {%- if archive.total_count > 0 %}
+        <p class="page-count">{{ archive.total_count | number_with_delimiter }} article{% unless archive.total_count == 1 %}s{% endunless %}</p>
+        {%- endif %}
       </div>
-    {% else %}
-      <p class="empty">Nothing published here yet.</p>
-    {% endif %}
+      {%- if archive.description != blank %}
+      <p class="page-description">{{ archive.description }}</p>
+      {%- endif %}
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="columns">
+      <div class="columns__main">
+        {%- if posts.size > 0 %}
+        {%- comment -%}
+          One panel for each year, newest first. A new one opens when the year
+          changes, and closes the panel before it. Without the year above them,
+          the titles in a month archive move up a heading level.
+        {%- endcomment %}
+        {%- assign level = "h3" %}
+        {%- if archive.kind == "month" %}{% assign level = "h2" %}{% endif %}
+        <div class="years">
+          {%- assign shown_year = "" %}
+          {%- for post in posts %}
+          {%- assign year = post.published_at | date: "%Y" %}
+          {%- if year != shown_year %}
+          {%- unless forloop.first %}
+            </div>
+          </section>
+          {%- endunless %}
+          {%- assign shown_year = year %}
+          <section class="year">
+            {%- unless archive.kind == "month" %}
+            <h2 class="year__label">{{ year }}</h2>
+            {%- endunless %}
+            <div class="post-rows post-rows--detailed">
+          {%- endif %}
+              <article class="post-row">
+                <a class="post-thumb{% unless post.featured_image %} post-thumb--dated{% endunless %}" href="{{ post.url }}" aria-hidden="true" tabindex="-1">
+                  {%- if post.featured_image %}
+                  <img src="{{ post.featured_image.url }}" alt="" loading="lazy" decoding="async">
+                  {%- else %}
+                  {{ post.published_at | date: "%b %-d" }}
+                  {%- endif %}
+                </a>
+                <div class="post-row__text">
+                  <{{ level }} class="entry-title"><a href="{{ post.url }}">{{ post.title }}</a></{{ level }}>
+                  <p class="entry-meta">
+                    <time datetime="{{ post.published_at | date: "%Y-%m-%d" }}">{{ post.published_at | date: "%B %-d" }}</time>
+                    {%- if settings.show_word_count and post.word_count > 0 %}
+                    <span>{{ post.word_count | number_with_delimiter }} words</span>
+                    {%- endif %}
+                  </p>
+                </div>
+                <div class="excerpt">{{ post.excerpt_html }}</div>
+              </article>
+          {%- if forloop.last %}
+            </div>
+          </section>
+          {%- endif %}
+          {%- endfor %}
+        </div>
+        {%- else %}
+        <p class="empty">Nothing published here yet.</p>
+        {%- endif %}
+
+        {%- if pagination.total_pages > 1 %}
+        <nav class="pagination" aria-label="Pagination">
+          <span class="pagination__page">Page {{ pagination.current_page }} of {{ pagination.total_pages }}</span>
+          <span class="pagination__links">
+            {%- if pagination.previous_url %}
+            <a class="button" href="{{ pagination.previous_url }}">Newer posts</a>
+            {%- endif %}
+            {%- if pagination.next_url %}
+            <a class="button" href="{{ pagination.next_url }}">Older posts</a>
+            {%- endif %}
+          </span>
+        </nav>
+        {%- endif %}
+      </div>
+
+      {%- assign topics = site.categories | sort: "post_count" | reverse %}
+      {%- if topics.size > 0 %}
+      {%- assign largest = topics.first.post_count %}
+      <aside class="rail">
+        <nav class="topics" aria-labelledby="topics">
+          <h2 class="section-title" id="topics">Topics</h2>
+          <ul>
+            {%- for item in topics %}
+            <li><a href="{{ item.url }}" style="--share: {{ item.post_count | times: 100 | divided_by: largest }}%"{% if category.slug == item.slug %} aria-current="page"{% endif %}><span>{{ item.name }}</span> <span class="topics__count">{{ item.post_count }}</span></a></li>
+            {%- endfor %}
+          </ul>
+        </nav>
+      </aside>
+      {%- endif %}
+    </div>
   </div>
 </main>

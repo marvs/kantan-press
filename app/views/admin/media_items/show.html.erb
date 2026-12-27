@@ -1,0 +1,49 @@
+<% content_for :title, @media_item.filename %>
+
+<header class="page-head">
+  <h1><%= @media_item.filename %></h1>
+  <%= link_to "All media", admin_media_items_path(page_params.compact_blank), class: "btn btn-secondary" %>
+</header>
+
+<div class="media-page">
+  <div class="media-page__picture"><%= media_picture(@media_item, alt: @media_item.alt_text.to_s) %></div>
+
+  <div class="panel media-page__facts">
+    <% if @media_item.failed? %>
+      <p class="errors"><strong>Download failed.</strong> <%= @media_item.fetch_error %></p>
+    <% end %>
+
+    <dl>
+      <% if @media_item.stored? %>
+        <dt>Address</dt>
+        <dd><%= media_address(@media_item) %></dd>
+      <% elsif @media_item.source_url.present? %>
+        <%# From the export, so it is text and not a link. %>
+        <dt>Downloads from</dt>
+        <dd><%= @media_item.source_url %></dd>
+      <% end %>
+      <% { "Type" => @media_item.content_type,
+           "Size" => (number_to_human_size(@media_item.byte_size) if @media_item.byte_size),
+           "Dimensions" => @media_item.dimensions,
+           "Alt text" => @media_item.alt_text,
+           "Added" => media_month(@media_item) }.compact_blank.each do |term, fact| %>
+        <dt><%= term %></dt>
+        <dd><%= fact %></dd>
+      <% end %>
+      <% if @media_item.posts.any? %>
+        <dt>Featured image of</dt>
+        <% @media_item.posts.each do |post| %>
+          <dd><%= link_to post.title, edit_admin_post_path(post) %></dd>
+        <% end %>
+      <% end %>
+    </dl>
+
+    <div class="media-page__actions">
+      <% unless @media_item.stored? %>
+        <%= button_to "Retry download", retry_fetch_admin_media_item_path(@media_item), class: "btn btn-secondary" %>
+      <% end %>
+      <%= button_to "Delete", admin_media_item_path(@media_item, page_params), method: :delete, class: "btn btn-quiet is-danger",
+            form: { data: { turbo_confirm: "Delete “#{@media_item.filename}” permanently? Posts that show it lose the image." } } %>
+    </div>
+  </div>
+</div>

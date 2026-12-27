@@ -1,28 +1,32 @@
 module Admin
   class CommentsController < BaseController
-    PER_PAGE = 50
-    STATUSES = %w[approved held trash].freeze
+    include Paging
 
-    # All is every comment outside the Trash, as in WordPress. The Trash pages
-    # by thread, the other filters by comment.
+    PER_PAGE = 20
+
+    # Held comes first: those are the ones that wait for the admin. All is every
+    # comment outside the Trash, as in WordPress.
+    STATUSES = %w[held approved all trash].freeze
+
+    # The Trash pages by thread, the other tabs by comment.
     def index
-      @status = params[:status].to_s.presence_in(STATUSES)
-      # to_s, so a hand-made page[]=2 reads as page 1 rather than raising.
-      @page = [ params[:page].to_s.to_i, 1 ].max
+      @status = params[:status].to_s.presence_in(STATUSES) || STATUSES.first
       @counts = counts
 
       @status == "trash" ? load_trash : load_comments
-
-      # Trashing the last comment of the last page returns the admin to a page
-      # that is no longer there. Send them to the new last page.
-      redirect_to page_path([ @total_pages, 1 ].max) if @page > [ @total_pages, 1 ].max
+      redirect_past_the_end
     end
 
     def update
       comment = Comment.find(params[:id])
-      comment.update(approved: params[:approved] == "true")
+      approved = params[:approved] == "true"
 
-      redirect_back fallback_location: admin_comments_path, notice: "Comment updated."
+      if comment.trashed_at
+        redirect_back fallback_location: admin_comments_path, alert: "That comment is in the Trash. Restore it first."
+      else
+        comment.update!(approved:)
+        redirect_back fallback_location: admin_comments_path, notice: approved ? "Comment approved." : "Comment held."
+      end
     end
 
     def trash
@@ -60,23 +64,25 @@ module Admin
       def counts
         kept = Comment.kept.group(:approved).count
         approved, held = kept.fetch(true, 0), kept.fetch(false, 0)
-        { all: approved + held, approved:, held:, trash: Comment.trashed.count }
+        { held:, approved:, all: approved + held, trash: Comment.trashed.count }
       end
 
       def load_trash
+        @page = requested_page
         result = Comments::TrashList.call(page: @page, per_page: PER_PAGE)
         @groups, @total_pages = result.groups, result.total_pages
       end
 
       def load_comments
-        scope = { "approved" => Comment.approved, "held" => Comment.held }.fetch(@status, Comment.kept)
-        @total_pages = (scope.count / PER_PAGE.to_f).ceil
-        # The id breaks ties, so a comment cannot show on two pages or on none.
-        @comments = scope.includes(:post).order(published_at: :desc, id: :desc)
-          .offset((@page - 1) * PER_PAGE).limit(PER_PAGE)
+        scope = { "held" => Comment.held, "approved" => Comment.approved, "all" => Comment.kept }.fetch(@status)
+        @comments = rows_of_page(scope.includes(:post).order(published_at: :desc, id: :desc), PER_PAGE)
       end
 
-      def page_path(page) = admin_comments_path(status: @status, page: (page if page > 1))
+      # The first tab has no name in its address: it is what the Comments link opens.
+      def list_path(page)
+        admin_comments_path(status: (@status unless @status == STATUSES.first), page: page_param(page))
+      end
+
       def trash_path = admin_comments_path(status: "trash")
 
       # count is the comment and its replies together.

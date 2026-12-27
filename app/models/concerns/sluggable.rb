@@ -5,8 +5,11 @@ module Sluggable
 
   included do
     before_validation :generate_slug, if: -> { slug.blank? }
-    validates :slug, presence: true, uniqueness: true,
-                     format: { with: FORMAT,
+
+    # One message for one cause. A slug left blank is made from the title, so
+    # without a title that is what to correct, and each model asks for it.
+    validates :slug, presence: { if: -> { slug_source.present? } }, uniqueness: true,
+                     format: { with: FORMAT, allow_blank: true,
                                message: "must be lowercase words separated by hyphens" }
   end
 

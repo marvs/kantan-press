@@ -23,6 +23,32 @@ RSpec.describe "Admin::Settings" do
       expect(response.body).to match(%r{<link rel="icon" href="/favicon\?v=\d+" type="image/png">})
     end
 
+    def page = Nokogiri::HTML5(response.body)
+    def form = page.at_css("main form[action='#{admin_settings_path}']")
+
+    # What the field tells the owner, below it.
+    def note(id) = form.at_css("##{id}").parent.at_css(".hint, .field-error")
+
+    it "groups the settings, and says what each group is for" do
+      get admin_settings_path
+
+      expect(page.at_css("h1").text).to eq("Settings")
+      expect(form.css("h2").map(&:text)).to eq([ "Site", "Comments", "Visitor counts" ])
+      expect(page.css("main h2").last.text).to eq("Favicon")
+    end
+
+    # One button saves the three groups, so it is the only one in the form.
+    it "gives every field a name of its own, and one button" do
+      get admin_settings_path
+
+      expect(form.css("label[for]").to_h { |label| [ label.text.squish, form.at_css("##{label["for"]}")["name"] ] }).to eq(
+        "Site title" => "settings[site_title]", "Tagline" => "settings[site_description]",
+        "Posts per page" => "settings[posts_per_page]", "Google Analytics ID" => "settings[google_analytics_id]",
+        "Publish new comments at once" => "settings[publish_new_comments]"
+      )
+      expect(form.css("[type=submit]").map { |button| button["value"] }).to eq([ "Save settings" ])
+    end
+
     it "shows the current values" do
       SiteSetting.set(:site_title, "Tech and FI")
       SiteSetting.set(:site_description, "Notes on code and money")
@@ -83,10 +109,9 @@ RSpec.describe "Admin::Settings" do
         SiteSetting.reset_cache!
         get root_path
 
-        # The newest post is the lead card, so two per page is one lead plus one summary.
-        entries = response.body.scan('<article class="post-lead">').size +
-                  response.body.scan('<article class="post-summary">').size
-        expect(entries).to eq(2)
+        # The newest post has a panel of its own, then come cards and rows. Each is
+        # one article, whichever of the three it is.
+        expect(response.body.scan("<article").size).to eq(2)
         expect(response.body).to include("Page 1 of 3")
       end
 
@@ -94,8 +119,14 @@ RSpec.describe "Admin::Settings" do
         patch admin_settings_path, params: { settings: { posts_per_page: "500" } }
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to match(/between 1 and 50/i)
+        expect(note("settings_posts_per_page").text.squish).to eq("Posts per page must be a whole number between 1 and 50.")
         expect(SiteSetting.get(:posts_per_page)).to be_nil
+      end
+
+      it "says the range before anyone goes over it" do
+        get admin_settings_path
+
+        expect(note("settings_posts_per_page").text.squish).to eq("Between 1 and 50.")
       end
 
       it "refuses something that is not a number" do
@@ -143,7 +174,8 @@ RSpec.describe "Admin::Settings" do
         patch admin_settings_path, params: { settings: { site_title: "Tech and FI", google_analytics_id: "UA-12345-1" } }
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include("must look like G-XXXXXXXXXX", 'value="UA-12345-1"')
+        expect(note("settings_google_analytics_id").text.squish).to eq("Google Analytics ID must look like G-XXXXXXXXXX.")
+        expect(form.at_css("#settings_google_analytics_id")["value"]).to eq("UA-12345-1")
         expect(SiteSetting.get(:google_analytics_id)).to be_nil
         expect(SiteSetting.get(:site_title)).to be_nil
       end

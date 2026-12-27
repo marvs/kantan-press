@@ -49,13 +49,13 @@ module Admin
         per_page = settings["posts_per_page"]
 
         if per_page.present? && !valid_per_page?(per_page)
-          errors["posts_per_page"] = "must be a whole number between 1 and 50"
+          errors["posts_per_page"] = "Posts per page must be a whole number between 1 and 50"
         end
 
         analytics_id = settings["google_analytics_id"]
 
         if analytics_id.present? && !analytics_id.match?(KantanPress::Config::GOOGLE_ANALYTICS_ID_FORMAT)
-          errors["google_analytics_id"] = "must look like G-XXXXXXXXXX"
+          errors["google_analytics_id"] = "Google Analytics ID must look like G-XXXXXXXXXX"
         end
 
         errors

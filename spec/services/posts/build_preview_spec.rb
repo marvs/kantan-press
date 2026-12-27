@@ -75,22 +75,35 @@ RSpec.describe Posts::BuildPreview do
   end
 
   describe "categories and tags" do
-    it "shows the checked ones" do
+    it "shows the ones in the form" do
       category, tag = create(:category), create(:tag)
 
-      post = preview(title: "A post", category_ids: [ "", category.id.to_s ], tag_ids: [ "", tag.id.to_s ])
+      post = preview(title: "A post", category_ids: [ "", category.id.to_s ], tag_names: tag.name)
 
       expect(post.categories).to eq([ category ])
       expect(post.tags).to eq([ tag ])
     end
 
-    it "shows none when every box of the saved post was cleared" do
+    it "shows none when the form cleared those of the saved post" do
       saved = create(:post, categories: [ create(:category) ], tags: [ create(:tag) ])
 
-      post = preview(saved_post: saved, title: "A post", category_ids: [ "" ], tag_ids: [ "" ])
+      post = preview(saved_post: saved, title: "A post", category_ids: [ "" ], tag_names: "")
 
       expect(post.categories).to be_empty
       expect(post.tags).to be_empty
+    end
+
+    it "shows those of the saved post when the form did not send the fields" do
+      saved = create(:post, categories: [ create(:category) ], tags: [ create(:tag) ])
+
+      expect(preview(saved_post: saved, title: "A post")).to have_attributes(categories: saved.categories, tags: saved.tags)
+      expect(preview(title: "A post")).to have_attributes(categories: [], tags: [])
+    end
+
+    it "shows the tags of the saved post as they are when nobody touched the field" do
+      saved = create(:post, tags: [ create(:tag, name: "Money, slowly", slug: "money") ])
+
+      expect(preview(saved_post: saved, title: "A post", tag_names: saved.tag_names).tags).to eq(saved.tags)
     end
 
     it "ignores a category deleted since the form was opened" do
@@ -98,9 +111,9 @@ RSpec.describe Posts::BuildPreview do
     end
 
     it "shows typed tags without creating them, and reuses the ones that exist" do
-      ruby = create(:tag, name: "Ruby")
+      create(:tag, name: "Ruby")
 
-      post = preview(title: "A post", tag_ids: [ ruby.id.to_s ], new_tag_names: "ruby, Local LLMs, , 日本")
+      post = preview(title: "A post", tag_names: "ruby, Local LLMs, , 日本")
 
       expect(post.tags.map(&:name)).to eq([ "Ruby", "Local LLMs" ])
       expect(post.tags.map(&:slug)).to eq(%w[ruby local-llms])
@@ -111,7 +124,7 @@ RSpec.describe Posts::BuildPreview do
   it "shows a typed tag that exists under a slug of its own" do
     japan = create(:tag, name: "日本", slug: "japan")
 
-    expect(preview(title: "A post", new_tag_names: "日本").tags).to eq([ japan ])
+    expect(preview(title: "A post", tag_names: "日本").tags).to eq([ japan ])
   end
 
   describe "the featured image" do
@@ -153,7 +166,7 @@ RSpec.describe Posts::BuildPreview do
     end
   end
 
-  # Not an edge case: on a saved post, category_ids= and tags << write at once,
+  # Not an edge case: on a saved post, category_ids= and tags= write at once,
   # with no call to save.
   it "writes nothing, to the database or the object store" do
     saved = create(:post, author: author, categories: [ create(:category) ], tags: [ create(:tag) ],
@@ -162,7 +175,7 @@ RSpec.describe Posts::BuildPreview do
     before = database
 
     post = preview(saved_post: saved, title: "Edited", content: "<p>Edited.</p>", category_ids: [ other.id.to_s ],
-                   tag_ids: [ "" ], new_tag_names: "Brand new", featured_image: uploaded("hero.png", png_bytes))
+                   tag_names: "Brand new", featured_image: uploaded("hero.png", png_bytes))
 
     expect(post.categories).to eq([ other ])
     expect(database).to eq(before)

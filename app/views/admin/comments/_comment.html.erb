@@ -1,0 +1,34 @@
+<%# One comment of the list. The block is its buttons. A reply in the Trash is set
+    in under the comment it answers, and the hidden word says it as well. %>
+<% reply = local_assigns.fetch(:reply, false) %>
+<% avatar = Comments::Avatar.call(comment.author_name) %>
+<article class="<%= class_names("comment", "is-reply": reply) %>" aria-labelledby="<%= dom_id(comment, :author) %>">
+  <div class="comment__person">
+    <span class="avatar" style="--hue: <%= avatar.hue %>" aria-hidden="true"><%= avatar.initials %></span>
+    <div>
+      <p class="comment__name" id="<%= dom_id(comment, :author) %>"><% if reply %><span class="visually-hidden">Reply: </span><% end %><%= KantanPress::DecodeEntities.call(comment.author_name).presence || "Anonymous" %></p>
+      <% if comment.author_email.present? %>
+        <p class="comment__email"><%= comment.author_email %></p>
+      <% end %>
+      <% if comment.published_at %>
+        <p><%= friendly_time(comment.published_at).upcase_first %></p>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="comment__body">
+    <p class="comment__text"><%= comment_text(comment.content) %></p>
+    <p class="comment__about">
+      <span>On <%= link_to comment.post.title, edit_admin_post_path(comment.post) %></span>
+      <% if comment.trashed_at %>
+        <span>Trashed <%= friendly_time(comment.trashed_at) %>, was <%= comment.approved? ? "approved" : "held" %></span>
+      <% elsif @status == "all" %>
+        <%= status_dot comment.approved? ? "approved" : "held" %>
+      <% end %>
+    </p>
+  </div>
+
+  <% if block_given? %>
+    <div class="comment__actions"><%= yield %></div>
+  <% end %>
+</article>

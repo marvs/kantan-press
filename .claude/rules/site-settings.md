@@ -11,8 +11,8 @@ paths:
 `CLAUDE.md` ("Split configuration by who owns it") says which settings the admin
 owns and which the operator owns. These rules add to it.
 
-- **A yes/no site setting is a checkbox with a hidden `"0"` before it.** Store
-  `"1"` or `"0"`, never blank, and turn any other value into `"0"` in
+- **A yes/no site setting is a `form.check_box`,** which puts a hidden `"0"` before the
+  box. Store `"1"` or `"0"`, never blank, and turn any other value into `"0"` in
   `Admin::SettingsController#submitted`. A stored `"0"` then wins over ENV, as
   the admin's choice must. Read it with `== "1"`.
   `KantanPress::Config.publish_new_comments?`.

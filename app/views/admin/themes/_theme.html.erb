@@ -1,0 +1,31 @@
+<%# One theme: how it looks, what it is, and what can be done with it. %>
+<article class="panel theme <%= "theme-active" if active %>" aria-labelledby="theme-<%= theme.slug %>">
+  <div class="theme__picture">
+    <% if theme.screenshot %>
+      <%= image_tag theme_screenshot_path(theme.slug), alt: "" %>
+    <% else %>
+      No screenshot
+    <% end %>
+  </div>
+
+  <div class="theme__about">
+    <%= content_tag active ? :h2 : :h3, theme.name, id: "theme-#{theme.slug}" %>
+    <p class="theme__note"><%= theme_note(theme, active: active) %></p>
+    <% if theme.description.present? %>
+      <p><%= theme.description %></p>
+    <% end %>
+
+    <div class="theme__actions">
+      <% if active %>
+        <%= link_to theme.settings_schema.any? ? "Settings" : "Preview", edit_admin_theme_path(theme.slug), class: "btn" %>
+      <% else %>
+        <%= button_to "Activate", activate_admin_theme_path(theme.slug), class: "btn btn-secondary" %>
+        <%= link_to "Preview", edit_admin_theme_path(theme.slug), class: "btn btn-quiet" %>
+        <% unless theme.builtin? %>
+          <%= button_to "Uninstall", admin_theme_path(theme.slug), method: :delete, class: "btn btn-quiet is-danger",
+                form: { data: { turbo_confirm: "Uninstall #{theme.name}? Its files are deleted." } } %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+</article>

@@ -2,7 +2,7 @@ module Posts
   # Saves the post form: all of it, or none of it.
   #
   # The transaction is what makes a refusal true. On a post that exists,
-  # category_ids= and tags << write at once, so a save that was refused for a
+  # category_ids= and tags= write at once, so a save that was refused for a
   # blank title had changed the live post's categories already.
   class Save
     # attributes is the form's post hash, as Admin::PostParams permits it. True
@@ -22,7 +22,7 @@ module Posts
 
       Post.transaction do
         assign(image)
-        saved = problems.empty? && add_tags_and_save
+        saved = problems.empty? && set_tags_and_save
         raise ActiveRecord::Rollback unless saved
       end
 
@@ -31,19 +31,28 @@ module Posts
     end
 
     private
-      # featured_image and new_tag_names are form fields, not columns.
+      # featured_image and tag_names are form fields, not columns.
       def assign(image)
-        @post.assign_attributes(@attributes.except(:featured_image, :new_tag_names))
+        @post.assign_attributes(@attributes.except(:featured_image, :tag_names))
         @post.featured_media_item = image if image
       end
 
-      def add_tags_and_save
-        @post.add_tag_names(@attributes[:new_tag_names])
+      def set_tags_and_save
+        tags&.each { |tag| tag.save! if tag.new_record? }
+        @post.tags = tags if tags
         @post.save
       end
 
+      # All the tags the post is to have, or nil when the form did not send the
+      # field, which leaves them as they are.
+      def tags
+        return unless @attributes.key?(:tag_names)
+
+        @tags ||= @post.tags_named(@attributes[:tag_names])
+      end
+
       def tag_problems
-        Tag.from_names(@attributes[:new_tag_names]).select { |tag| tag.slug.blank? }.map do |tag|
+        tags.to_a.select { |tag| tag.slug.blank? }.map do |tag|
           "The tag “#{tag.name}” needs at least one Latin letter or number. Its web address is made from them."
         end
       end

@@ -25,6 +25,12 @@ WordPress wrote it: `/slug/`, `/category/ai/`, `/2016/01/`. The other form is a
   imported `Redirect`. Build the target from the record, never from the request:
   a path that starts with `//` becomes an off-site redirect.
   `CategoriesController#show` is the shortest example.
+- **A public list of posts goes through `PostListing#list_posts`.** Give it the scope, and
+  a block that builds a page's path from its number. It reads `?page=`, shows the last page
+  for a number past the end, and sets `@posts`, `@total_count` and `@pagination`. Page one
+  has no `?page=1`: `page_param` is nil there, and the route helper leaves it out. Put
+  `page_param` in the canonical URL too, so each page names itself.
+  `CategoriesController#show`.
 - **`request.path` never ends with a slash.** The router normalizes `PATH_INFO`
   before dispatch. Use `request.original_fullpath` to see what the client sent.
 - **A stored link or redirect target to a post comes from `post_path`,** not

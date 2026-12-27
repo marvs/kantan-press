@@ -1,127 +1,206 @@
 {%- comment -%}
-  The masthead is typographic: the site's name set large, its tagline under it,
-  and the categories with how much is in each. No hero image.
+  The home page. The band has the site's name, its pages and the search field.
 
-  On the first page the newest post gets a larger card than the rest, so the
-  reason a returning reader came back is the first thing they see. Page two
-  onwards has no "latest", so every entry there is an ordinary card.
+  On page one the newest post sits on a panel that overlaps the band, so the
+  reason a returning reader came back is the first thing they see. The next four
+  are cards beside the topics and tags, and the rest are rows. From page two on
+  nothing is the latest, so every post there is a row.
 {%- endcomment -%}
+{%- assign front = false -%}
+{%- if pagination.current_page == 1 and posts.size > 0 -%}
+  {%- assign front = true -%}
+{%- endif -%}
 
-<header class="site-header">
-  <div class="wrap">
-    <p class="site-title"><a href="{{ site.url }}">{{ site.title }}</a></p>
-    {% if site.description != blank %}<p class="site-description">{{ site.description }}</p>{% endif %}
+<header class="site-header band{% if front %} site-header--overlap{% endif %}">
+  <div class="wrap site-header__inner">
+    <div class="site-header__name">
+      <h1 class="site-title"><a href="{{ site.url }}">{{ site.title }}</a></h1>
+      {% if site.description != blank %}<p class="site-description">{{ site.description }}</p>{% endif %}
+    </div>
 
-    <nav class="site-nav">
-      {%- for category in site.categories %}
-        <a href="{{ category.url }}">{{ category.name }} <span class="site-nav__count">{{ category.post_count }}</span></a>
-      {%- endfor %}
-    </nav>
+    <div class="site-header__tools">
+      {%- comment -%} Two pages are only in the footer, as in layout.liquid. {%- endcomment %}
+      <nav class="site-nav" aria-label="Pages">
+        {%- for item in site.pages %}
+        {%- unless item.slug contains "privacy" or item.slug == "book-recommendations" %}
+        <a href="{{ item.url }}">{{ item.title }}</a>
+        {%- endunless %}
+        {%- endfor %}
+        <a href="{{ site.feed_url }}">Feed</a>
+      </nav>
+
+      {%- comment -%}
+        A plain GET form, so it works with no JavaScript at all. site.search_url
+        is on every template, so a theme can put the field anywhere.
+      {%- endcomment %}
+      {%- if posts.size > 0 %}
+      <form class="site-search" action="{{ site.search_url }}" method="get" role="search">
+        <label class="visually-hidden" for="search-field">Search articles</label>
+        <input class="site-search__field" type="search" id="search-field" name="q" placeholder="Search articles">
+        <button class="site-search__submit" type="submit" aria-label="Search">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        </button>
+      </form>
+      {%- endif %}
+    </div>
   </div>
 </header>
 
 <main class="site-main">
   <div class="wrap">
-    {% if posts.size > 0 %}
-      {% assign lead = posts.first %}
-      {% if pagination.current_page == 1 %}
-        <article class="post-lead">
-          {% if lead.featured_image %}
-            <a class="post-lead__thumb" href="{{ lead.url }}" aria-hidden="true" tabindex="-1">
-              <img src="{{ lead.featured_image.url }}" alt="" fetchpriority="high" decoding="async">
-            </a>
-          {% endif %}
+    {%- if front %}
+    {%- assign lead = posts.first %}
+    <article class="post-lead">
+      {%- if lead.featured_image %}
+      <a class="post-lead__image" href="{{ lead.url }}" aria-hidden="true" tabindex="-1">
+        <img src="{{ lead.featured_image.url }}" alt="" fetchpriority="high" decoding="async">
+      </a>
+      {%- endif %}
 
-          <div class="post-lead__text">
-            <p class="post-lead__eyebrow">
-              Latest{% if lead.categories.size > 0 %} in {{ lead.categories.first.name }}{% endif %}
-            </p>
-            <h2 class="entry-title"><a href="{{ lead.url }}">{{ lead.title }}</a></h2>
-
-            <div class="entry-meta">
-              {%- if lead.published_at %}<span>{{ lead.published_at | date: "%B %-d, %Y" }}</span>{% endif -%}
-              {%- if lead.word_count > 0 %}<span>{{ lead.word_count | number_with_delimiter }} words</span>{% endif -%}
-            </div>
-
-            <p class="post-lead__excerpt">{{ lead.excerpt_html }}</p>
-            <a class="more-link" href="{{ lead.url }}">Continue reading &rarr;</a>
-          </div>
-        </article>
-      {% endif %}
-
-      {%- comment -%}
-        Below the latest article rather than in the masthead: a reader who did
-        not come for the newest post has just decided that, and this is where
-        they are when they decide it. A plain GET form, so it works with no
-        JavaScript at all. site.search_url is on every template, so a theme can
-        move it elsewhere.
-
-        On page two onwards there is no lead article, so it sits at the top of
-        the list instead — still the row above the entries.
-      {%- endcomment -%}
-      <form class="site-search" action="{{ site.search_url }}" method="get" role="search">
-        <label class="visually-hidden" for="search-field">Search articles</label>
-        <input class="site-search__field" type="search" id="search-field" name="q"
-               placeholder="Search articles&hellip;">
-        <button class="site-search__submit" type="submit">Search</button>
-      </form>
-
-      <div class="post-list">
-        {% if pagination.current_page == 1 %}{% assign start = 1 %}{% else %}{% assign start = 0 %}{% endif %}
-        {% for post in posts offset: start %}
-          <article class="post-summary">
-            {%- comment -%}
-              One plate for every entry. When the post has a cover the image sits
-              behind a darkened field with the date stamped over it; when it has
-              none the same plate carries the date on tint. That is what keeps an
-              image-less post from reading as a hole in the column.
-
-              aria-hidden because the title beside it links to the same post: a
-              screen reader or a keyboard user should meet one link per entry.
-            {%- endcomment -%}
-            <a class="post-summary__plate{% if post.featured_image %} post-summary__plate--photo{% endif %}"
-               href="{{ post.url }}" aria-hidden="true" tabindex="-1">
-              {% if post.featured_image %}
-                <img src="{{ post.featured_image.url }}" alt="" loading="lazy" decoding="async">
-              {% endif %}
-              {% if post.published_at %}
-                <span class="dateline">
-                  <span class="dateline__month">{{ post.published_at | date: "%b" }}</span>
-                  <span class="dateline__year">{{ post.published_at | date: "%Y" }}</span>
-                </span>
-              {% endif %}
-            </a>
-
-            <div class="post-summary__text">
-              <h2 class="entry-title"><a href="{{ post.url }}">{{ post.title }}</a></h2>
-
-              <div class="entry-meta">
-                {%- if post.published_at %}<span>{{ post.published_at | date: "%B %-d, %Y" }}</span>{% endif -%}
-                {%- if post.categories.size > 0 -%}
-                  <span>
-                    {%- for category in post.categories %}
-                      <a href="{{ category.url }}">{{ category.name }}</a>{% unless forloop.last %},{% endunless %}
-                    {%- endfor -%}
-                  </span>
-                {%- endif -%}
-              </div>
-
-              <p class="post-summary__excerpt">{{ post.excerpt_html }}</p>
-              <a class="more-link" href="{{ post.url }}">Continue reading &rarr;</a>
-            </div>
-          </article>
-        {% endfor %}
+      <div class="post-lead__text">
+        <p class="post-lead__eyebrow">Latest
+          {%- for category in lead.categories -%}
+            {%- if forloop.first %}, in {% elsif forloop.last %} and {% else %}, {% endif -%}
+            <a href="{{ category.url }}">{{ category.name }}</a>
+          {%- endfor -%}
+        </p>
+        <h2 class="entry-title"><a href="{{ lead.url }}">{{ lead.title }}</a></h2>
+        <p class="entry-meta">
+          <time datetime="{{ lead.published_at | date: "%Y-%m-%d" }}">{{ lead.published_at | date: "%B %-d, %Y" }}</time>
+          {%- if settings.show_word_count and lead.word_count > 0 %}
+          <span>{{ lead.word_count | number_with_delimiter }} words</span>
+          {%- endif %}
+        </p>
+        <div class="excerpt">{{ lead.excerpt_html }}</div>
+        <a class="button" href="{{ lead.url }}">Continue reading</a>
       </div>
+    </article>
 
-      {% if pagination.total_pages > 1 %}
-        <nav class="pagination">
-          <span>{% if pagination.previous_url %}<a href="{{ pagination.previous_url }}">&larr; Newer</a>{% endif %}</span>
-          <span class="pagination__page">Page {{ pagination.current_page }} of {{ pagination.total_pages }}</span>
-          <span>{% if pagination.next_url %}<a href="{{ pagination.next_url }}">Older &rarr;</a>{% endif %}</span>
+    {%- assign topics = site.categories | sort: "post_count" | reverse %}
+    {%- assign tags = site.tags | sort: "post_count" | reverse %}
+    <div class="columns">
+      {%- if posts.size > 1 %}
+      <section class="columns__main" aria-labelledby="recent">
+        <h2 class="section-title" id="recent">Recent</h2>
+        <div class="post-cards">
+          {%- for post in posts offset: 1 limit: 4 %}
+          <article class="post-card">
+            {%- comment -%}
+              A post with no cover gets its date in the picture's place, so its
+              entry does not read as broken. Every list does the same.
+
+              aria-hidden because the title below links to the same post: a screen
+              reader or a keyboard user should meet one link per entry.
+            {%- endcomment %}
+            <a class="post-thumb{% unless post.featured_image %} post-thumb--dated{% endunless %}" href="{{ post.url }}" aria-hidden="true" tabindex="-1">
+              {%- if post.featured_image %}
+              <img src="{{ post.featured_image.url }}" alt="" loading="lazy" decoding="async">
+              {%- else %}
+              {{ post.published_at | date: "%b %-d" }}
+              {%- endif %}
+            </a>
+            <h3 class="entry-title"><a href="{{ post.url }}">{{ post.title }}</a></h3>
+            <p class="entry-meta">
+              <time datetime="{{ post.published_at | date: "%Y-%m-%d" }}">{{ post.published_at | date: "%B %-d, %Y" }}</time>
+              {%- if post.categories.size > 0 %}
+              <span>
+                {%- for category in post.categories -%}
+                  <a href="{{ category.url }}">{{ category.name }}</a>{% unless forloop.last %}, {% endunless %}
+                {%- endfor -%}
+              </span>
+              {%- endif %}
+            </p>
+            <div class="excerpt">{{ post.excerpt_html }}</div>
+          </article>
+          {%- endfor %}
+        </div>
+      </section>
+      {%- endif %}
+
+      {%- if topics.size > 0 or tags.size > 0 %}
+      <aside class="rail">
+        {%- if topics.size > 0 %}
+        {%- comment -%}
+          The topic with the most in it comes first, and the bar under each one
+          is its share of that. The number is the app's own count, so it can go
+          straight into the style attribute.
+        {%- endcomment %}
+        {%- assign largest = topics.first.post_count %}
+        <nav class="topics" aria-labelledby="topics">
+          <h2 class="section-title" id="topics">Topics</h2>
+          <ul>
+            {%- for category in topics %}
+            <li><a href="{{ category.url }}" style="--share: {{ category.post_count | times: 100 | divided_by: largest }}%"><span>{{ category.name }}</span> <span class="topics__count">{{ category.post_count }}</span></a></li>
+            {%- endfor %}
+          </ul>
         </nav>
-      {% endif %}
-    {% else %}
-      <p class="empty">Nothing published yet.</p>
-    {% endif %}
+        {%- endif %}
+
+        {%- if tags.size > 0 %}
+        <section aria-labelledby="tags">
+          <h2 class="section-title" id="tags">Tags</h2>
+          <div class="tag-list">
+            {%- for tag in tags limit: 8 %}
+            <a href="{{ tag.url }}">{{ tag.name }}</a>
+            {%- endfor %}
+          </div>
+        </section>
+        {%- endif %}
+      </aside>
+      {%- endif %}
+    </div>
+    {%- endif %}
+
+    {%- if front %}{% assign start = 5 %}{% else %}{% assign start = 0 %}{% endif %}
+    {%- if posts.size > start %}
+    <section class="earlier" aria-labelledby="earlier">
+      <h2 class="section-title" id="earlier">Earlier</h2>
+      <div class="post-rows">
+        {%- for post in posts offset: start %}
+        <article class="post-row">
+          <a class="post-thumb{% unless post.featured_image %} post-thumb--dated{% endunless %}" href="{{ post.url }}" aria-hidden="true" tabindex="-1">
+            {%- if post.featured_image %}
+            <img src="{{ post.featured_image.url }}" alt="" loading="lazy" decoding="async">
+            {%- else %}
+            {{ post.published_at | date: "%b %-d" }}
+            {%- endif %}
+          </a>
+          <div class="post-row__text">
+            <h3 class="entry-title"><a href="{{ post.url }}">{{ post.title }}</a></h3>
+            <p class="entry-meta">
+              <time datetime="{{ post.published_at | date: "%Y-%m-%d" }}">{{ post.published_at | date: "%B %Y" }}</time>
+              {%- if post.categories.size > 0 %}
+              <span>
+                {%- for category in post.categories -%}
+                  <a href="{{ category.url }}">{{ category.name }}</a>{% unless forloop.last %}, {% endunless %}
+                {%- endfor -%}
+              </span>
+              {%- endif %}
+            </p>
+          </div>
+          <div class="excerpt">{{ post.excerpt_html }}</div>
+        </article>
+        {%- endfor %}
+      </div>
+    </section>
+    {%- endif %}
+
+    {%- if posts.size == 0 %}
+    <p class="empty">Nothing published yet.</p>
+    {%- endif %}
+
+    {%- if pagination.total_pages > 1 %}
+    <nav class="pagination" aria-label="Pagination">
+      <span class="pagination__page">Page {{ pagination.current_page }} of {{ pagination.total_pages }}</span>
+      <span class="pagination__links">
+        {%- if pagination.previous_url %}
+        <a class="button" href="{{ pagination.previous_url }}">Newer posts</a>
+        {%- endif %}
+        {%- if pagination.next_url %}
+        <a class="button" href="{{ pagination.next_url }}">Older posts</a>
+        {%- endif %}
+      </span>
+    </nav>
+    {%- endif %}
   </div>
 </main>

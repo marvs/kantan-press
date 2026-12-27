@@ -1,0 +1,1031 @@
+/* The admin. Only the admin layout loads this file, so its rules cannot reach
+   the public pages or the sign-in form, which have application.css.
+
+   Rules are written for classes and not for bare elements: the block editor
+   lives on these pages too, and a rule for every <button> or <input> would
+   restyle its toolbars. */
+
+:root {
+  --ink: #232a26;
+  --ink-soft: #59635c;
+
+  --page: #f3f6f3;
+  --panel: #fff;
+  --panel-edge: #dbe2dc;
+  --rule: #e3e9e4;       /* between two rows of a panel */
+  --tint: #f8faf8;       /* a table's head, and the row under the pointer */
+  --wash: #e9efea;       /* a quiet button under the pointer */
+  --blank: #e3e9e4;      /* where a picture would be */
+  --control-edge: #c3cdc5;
+
+  --green: #2b6b3c;
+  --green-deep: #1f5530;
+  --link: #245c33;
+  --link-deep: #143a1f;
+  --danger: #9c2a1c;
+  --held: #f2bd4b;
+
+  --rail: #1c2a21;
+  --rail-current: #33493b;
+  --rail-rule: #35483b;
+
+  --sans: "PT Sans", Helvetica, Arial, sans-serif;
+  --serif: "PT Serif", Georgia, "Times New Roman", serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  /* The space at both sides of a page. */
+  --gutter: clamp(16px, 3.4vw, 48px);
+}
+
+* { box-sizing: border-box; }
+
+body.admin {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+/* :where, so that one class is enough to make a link look like a button. */
+:where(.admin-main a) { color: var(--link); text-underline-offset: 3px; }
+:where(.admin-main a:hover) { color: var(--link-deep); }
+
+:where(.frame, dialog) :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-plus { stroke-width: 2.4; }
+.icon-back { stroke-width: 2; }
+.icon-more { stroke-width: 3.6; }
+
+/* ------------------------------------------------------------------ frame */
+
+.frame { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+
+.rail { background: var(--rail); color: #fff; }
+
+/* The rail is as tall as the page. What is in it stays on the screen. */
+.rail__inner {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-height: 100vh;
+  padding: 22px 14px;
+  overflow-y: auto;
+}
+
+/* The page's green ring does not show on dark green. */
+.rail :focus-visible { outline-color: #fff; outline-offset: -2px; }
+
+.rail__site { padding: 0 10px; }
+.rail__name { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.rail__site a { display: inline-block; padding: 6px 0; color: #b9c8bd; font-size: 15px; text-underline-offset: 3px; }
+.rail__site a:hover { color: #fff; }
+
+.rail__nav { display: grid; gap: 2px; }
+
+.rail__link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 4px;
+  color: #c9d4cc;
+  text-decoration: none;
+}
+
+.rail__link:hover { background: #26372c; color: #fff; }
+.rail__link[aria-current] { background: var(--rail-current); color: #fff; font-weight: 700; }
+
+.rail__badge {
+  min-width: 24px;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 12px;
+  background: var(--held);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.rail__account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rail-rule);
+  font-size: 15px;
+}
+
+.rail__account button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #c9d4cc;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rail__account button:hover { background: #26372c; color: #fff; }
+
+/* No room for a column: the rail lies at the top of the page. The names say
+   enough without the icons, and every link stays on the screen. */
+@media (max-width: 799px) {
+  .frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .rail__inner { position: static; gap: 8px; max-height: none; padding: 12px 16px 8px; }
+  .rail__site { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .rail__site a { flex: none; }
+  .rail__nav { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+  .rail__nav .icon { display: none; }
+  .rail__account { margin-top: 0; padding-top: 6px; }
+}
+
+.admin-main {
+  justify-self: center;
+  width: 100%;
+  max-width: calc(1120px + 2 * var(--gutter));
+  padding: 36px var(--gutter) 56px;
+}
+
+@media (max-width: 799px) {
+  .admin-main { padding-top: 24px; }
+}
+
+/* Stays in view: an action far down a list does not scroll back to the top. */
+.flash { position: sticky; top: 12px; z-index: 4; margin: 0 0 22px; padding: 11px 16px; border-radius: 4px; box-shadow: 0 1px 3px rgb(28 42 33 / 0.14); }
+.flash-notice { background: #dcece0; color: #1c4a29; }
+.flash-alert { background: #fae3df; color: #84210f; }
+
+.page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.page-head h1 { margin: 0; font-size: 32px; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.page-head__note { margin: 4px 0 0; color: var(--ink-soft); }
+
+/* --------------------------------------------------------------- controls */
+
+/* The one thing to do on a page is green. What stands beside it is secondary,
+   and what is there only when you need it is quiet. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--green);
+  border-radius: 4px;
+  background: var(--green);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:hover { border-color: var(--green-deep); background: var(--green-deep); color: #fff; }
+
+.btn-secondary { border-color: var(--control-edge); background: var(--panel); color: var(--ink); font-weight: 400; }
+.btn-secondary:hover { border-color: var(--ink-soft); background: var(--panel); color: var(--ink); }
+
+.btn-quiet { padding: 0 12px; border-color: transparent; background: transparent; color: var(--ink-soft); font-weight: 400; }
+.btn-quiet:hover { border-color: transparent; background: var(--wash); color: var(--ink); }
+.btn-quiet.is-danger { color: var(--danger); }
+
+.btn-icon { width: 44px; padding: 0; }
+
+.control {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--control-edge);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+
+.control::placeholder { color: var(--ink-soft); opacity: 1; }
+textarea.control { height: auto; padding-block: 10px; line-height: 1.5; resize: vertical; }
+
+select.control {
+  padding-right: 34px;
+  background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2359635c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center / 16px;
+  appearance: none;
+}
+
+/* Rails puts this round a field with an error, and round its label. */
+.field_with_errors .control { border-color: var(--danger); }
+
+.field label { display: block; margin-bottom: 6px; font-weight: 700; }
+.hint { margin: 6px 0 0; color: var(--ink-soft); font-size: 15px; }
+.hint code { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
+
+.field-error { margin: 6px 0 0; color: var(--danger); font-size: 15px; }
+.control[aria-invalid] { border-color: var(--danger); }
+
+/* A box to tick, with its name beside it and what it means under the name. */
+.check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 17px; font-weight: 700; cursor: pointer; }
+.check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--green); }
+.check ~ .hint { margin: 0 0 0 32px; }
+.check ~ .hint + .hint { margin-top: 6px; }
+
+/* A file to send: the browser's own field, which shows the name of the chosen
+   file. A file dropped anywhere on it counts too, so it has the size for that. */
+.control[type="file"] { height: auto; padding: 10px; border-style: dashed; background: var(--tint); color: var(--ink-soft); font-size: 15px; cursor: pointer; }
+.control::file-selector-button { min-height: 44px; margin-right: 14px; padding: 0 18px; border: 1px solid var(--control-edge); border-radius: 4px; background: var(--panel); color: var(--ink); font: inherit; font-size: 16px; cursor: pointer; }
+.control:hover::file-selector-button { border-color: var(--ink-soft); }
+
+.side-by-side { display: flex; flex-wrap: wrap; gap: 14px; }
+.side-by-side > * { flex: 1 1 120px; min-width: 0; }
+
+.text-button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.text-button.is-danger { color: var(--danger); }
+
+.errors { margin: 0 0 22px; padding: 14px 18px; border-radius: 4px; background: #fae3df; color: #84210f; }
+.page-head + .errors { margin: 22px 0 0; }
+.errors ul { margin: 4px 0 0; padding-left: 20px; }
+
+/* A file field that shows as a button: the label beside it is the button, and the
+   field itself stays for the keyboard. */
+.visually-hidden:focus-visible + .btn { outline: 2px solid var(--green); outline-offset: 2px; }
+
+/* A group of fields: at the left what it is for, at the right the fields. */
+.section { display: flex; flex-wrap: wrap; gap: 16px 48px; margin-top: 24px; padding: 28px clamp(16px, 2.6vw, 32px); }
+.section__about { flex: 1 1 240px; min-width: 0; }
+.section__about h2 { margin: 0; font-size: 19px; line-height: 1.3; }
+.section__about p { margin: 6px 0 0; color: var(--ink-soft); font-size: 15px; }
+.section__body { flex: 2 1 380px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.section .control:not([type="file"]) { height: 46px; font-size: 17px; }
+.section .control[size] { width: auto; max-width: 100%; }
+.section__body > p { margin: 0; }
+.section__list { display: grid; gap: 10px; margin: 0; padding-left: 20px; }
+.section__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+
+/* Facts, each with its name at the left. */
+.facts { margin: 0; }
+.facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; padding: 11px 0; border-bottom: 1px solid var(--rule); }
+.facts > div:first-child { padding-top: 0; }
+.facts > div:last-child { padding-bottom: 0; border-bottom: 0; }
+.facts dt { color: var(--ink-soft); }
+.facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+
+/* Groups in one panel, such as those that one button saves together. */
+.sections { margin-top: 28px; }
+.sections .section { margin: 0; border-bottom: 1px solid var(--rule); }
+.sections .section:last-child { border-bottom: 0; }
+.sections__foot { display: flex; justify-content: flex-end; padding: 20px clamp(16px, 2.6vw, 32px); }
+.sections__foot .btn { min-height: 46px; padding: 0 22px; }
+
+/* ------------------------------------------------------------------ lists */
+
+.panel { border: 1px solid var(--panel-edge); border-radius: 4px; background: var(--panel); }
+
+.empty { margin: 0; padding: 48px clamp(16px, 2.4vw, 28px); color: var(--ink-soft); font-size: 17px; }
+
+.list-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-top: 36px; }
+.page-head + .list-head { margin-top: 18px; }
+
+.list-search { flex: 0 1 300px; min-width: 0; margin: 0 0 10px; }
+
+@media (max-width: 599px) {
+  .list-search { flex-basis: 100%; }
+}
+
+.tabs { display: flex; flex-wrap: wrap; gap: 0 26px; }
+.tabs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: none; }
+.tabs a:hover { color: var(--link); text-decoration: underline; }
+.tabs [aria-current] { box-shadow: inset 0 -3px 0 var(--green); font-weight: 700; }
+
+/* What the row is about is a heading (th) in the first cell. */
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table th, .table td { padding: 12px 16px; border-bottom: 1px solid var(--rule); font-weight: 400; text-align: left; vertical-align: middle; }
+.table td { color: var(--ink-soft); }
+.table thead th { padding: 11px 16px; border-bottom-color: var(--panel-edge); background: var(--tint); color: var(--ink-soft); font-size: 15px; font-weight: 700; }
+.table thead th:first-child { border-top-left-radius: 3px; }
+.table thead th:last-child { border-top-right-radius: 3px; }
+.table tbody tr:last-child > * { border-bottom: 0; }
+.table tbody tr:hover > * { background: var(--tint); }
+
+/* A state in a word, with a dot that shows it from afar. Hollow: not live. */
+.status { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); white-space: nowrap; }
+
+.status::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--green);
+  border-radius: 50%;
+  background: var(--green);
+}
+
+.status-draft::before { border-color: var(--ink-soft); background: var(--panel); }
+.status-scheduled::before { background: var(--panel); }
+.status-held::before { border-color: #b7791f; background: var(--panel); }
+.status-pending::before { border-color: var(--ink-soft); background: var(--panel); }
+.status-running::before { background: var(--panel); }
+.status-failed::before { border-color: var(--danger); background: var(--danger); }
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 20px; color: var(--ink-soft); }
+.pager__links { display: flex; gap: 8px; }
+
+/* A popover, so it lies over everything and no panel can cut it off. */
+.menu {
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--control-edge);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 10px 30px rgb(28 42 33 / 0.18);
+}
+
+/* Under its button, or above it at the foot of the screen. A browser that
+   cannot do that opens it in the middle of the screen. */
+@supports (position-area: bottom span-left) {
+  .menu { inset: auto; margin: 4px 0; position-area: bottom span-left; position-try-fallbacks: flip-block; }
+}
+
+.menu form { margin: 0; }
+
+.menu a, .menu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu a:hover, .menu button:hover { background: var(--wash); }
+.menu .is-danger { color: var(--danger); }
+
+/* ------------------------------------------------------------------ posts */
+
+.drafts { margin-top: 28px; }
+.drafts h2 { margin: 0 0 12px; font-size: 19px; line-height: 1.3; }
+.drafts__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 16px; }
+
+.draft {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.draft:hover { border-color: var(--control-edge); color: var(--ink); }
+.draft__title { font-size: 19px; font-weight: 700; line-height: 1.25; }
+.draft:hover .draft__title { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.draft__text { font-family: var(--serif); line-height: 1.5; }
+.draft__note { margin-top: auto; padding-top: 4px; color: var(--ink-soft); font-size: 15px; }
+
+/* The row is laid out by the width of its panel, not of the screen: the rail
+   takes some of that. */
+.table-panel { container-type: inline-size; }
+
+.list-table .cell-main { width: 41%; }
+.list-table .cell-more { width: 18%; }
+.list-table .cell-actions { width: 1%; text-align: right; }
+
+.row-title { color: var(--ink); font-size: 17px; font-weight: 700; overflow-wrap: anywhere; text-decoration: none; }
+.row-title:hover { color: var(--link); text-decoration: underline; }
+
+.post-cell { display: flex; align-items: center; gap: 16px; }
+.post-cell__text { min-width: 0; overflow-wrap: anywhere; }
+.post-cell__slug { display: block; color: var(--ink-soft); font-size: 14px; }
+
+.thumb { flex: none; width: 64px; height: 42px; border-radius: 3px; background: var(--wash); object-fit: cover; }
+
+.tag { margin-left: 6px; padding: 1px 7px; border: 1px solid var(--control-edge); border-radius: 3px; color: var(--ink-soft); font-size: 13px; white-space: nowrap; }
+
+.row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.row-actions form { margin: 0; }
+
+/* Too narrow for five columns: the post on top, what it is under it at the
+   left, and its actions at the right. */
+@container (max-width: 779px) {
+  .list-table, .list-table tbody { display: block; }
+
+  .list-table thead {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .list-table tbody tr {
+    display: grid;
+    grid-template: "main main main" auto "status date actions" auto "more more actions" auto / auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 14px;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .list-table tbody tr:last-child { border-bottom: 0; }
+  .list-table tbody tr:hover { background: var(--tint); }
+  .list-table tbody tr > * { width: auto; padding: 0; border: 0; background: none; font-size: 15px; }
+  .list-table .cell-main { grid-area: main; width: auto; padding-bottom: 8px; }
+  .list-table .cell-status { grid-area: status; }
+  .list-table .cell-date { grid-area: date; }
+  .list-table .cell-more { grid-area: more; width: auto; }
+  .list-table .cell-actions { grid-area: actions; align-self: center; width: auto; }
+  .table__blank { display: none; }
+}
+
+/* On a phone, "September 28, 2025" does not fit between the status and View. */
+@container (max-width: 439px) {
+  .list-table tbody tr {
+    grid-template: "main main" auto "status actions" auto "date actions" auto "more actions" auto / minmax(0, 1fr) auto;
+  }
+}
+
+/* --------------------------------------------------------------- comments */
+
+.comments { margin-top: 14px; }
+
+/* Who, what and the buttons. Each part drops under the one before it when the
+   row is too narrow for the three. */
+.comment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 28px;
+  padding: 24px clamp(16px, 2.4vw, 28px);
+  border-bottom: 1px solid var(--rule);
+}
+
+.comment:last-child { border-bottom: 0; }
+.comment p { margin: 0; }
+
+.comment__person { flex: 1 1 230px; display: flex; gap: 14px; min-width: 0; color: var(--ink-soft); font-size: 15px; }
+.comment__person > div { min-width: 0; overflow-wrap: anywhere; }
+.comment__name { color: var(--ink); font-size: 17px; font-weight: 700; }
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: oklch(0.93 0.045 var(--hue));
+  color: oklch(0.42 0.09 var(--hue));
+  font-weight: 700;
+}
+
+.comment__body { flex: 3 1 380px; min-width: 0; }
+
+/* A long one scrolls in its own row, so one comment cannot fill the screen. The
+   half line at the end shows that there is more. */
+.comment__text {
+  max-height: 23.2em;
+  overflow-y: auto;
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.comment p.comment__about { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 8px; color: var(--ink-soft); font-size: 15px; }
+
+.comment__actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.comment__actions form { margin: 0; }
+.comment__actions form:first-child .btn { min-width: 96px; font-weight: 700; }
+
+/* A reply, set in under the comment it answers. */
+.comment:has(+ .is-reply) { border-bottom: 0; }
+.comment.is-reply { padding-top: 0; padding-left: calc(clamp(16px, 2.4vw, 28px) + clamp(20px, 5vw, 56px)); }
+
+/* The texts of a list start on one line, whatever buttons a row has. */
+@media (min-width: 1100px) {
+  .comment__person { max-width: 270px; }
+  .is-reply .comment__person { max-width: 214px; }
+}
+
+/* ------------------------------------------------------------------ media */
+
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 24px 20px; margin-top: 20px; }
+
+.media-card { display: block; min-width: 0; color: var(--ink); text-decoration: none; }
+
+.media-card__picture, .media-page__picture {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--blank);
+  color: #4d5750;
+  font-size: 15px;
+  text-align: center;
+}
+
+.media-card__picture { aspect-ratio: 4 / 3; }
+.media-card__picture img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.media-card__name { display: block; margin-top: 9px; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.media-card:hover .media-card__name { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.media-card__info { display: block; color: var(--ink-soft); font-size: 14px; }
+
+@media (max-width: 599px) {
+  .media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+}
+
+/* One file: the picture, and what is known about it. */
+.media-page { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; margin-top: 24px; }
+.media-page__picture { flex: 999 1 440px; min-width: 0; min-height: 240px; }
+.media-page__picture img { display: block; max-width: 100%; max-height: 76vh; }
+.media-page__facts { flex: 1 1 320px; min-width: 0; padding: 22px 24px; }
+.media-page__facts dl { margin: 0; overflow-wrap: anywhere; }
+.media-page__facts dt { color: var(--ink-soft); font-size: 15px; }
+.media-page__facts dd { margin: 0; }
+.media-page__facts dd + dt { margin-top: 14px; }
+.media-page__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.media-page__actions form { margin: 0; }
+.media-page__actions form:first-child .btn-quiet { margin-left: -13px; }
+
+/* --------------------------------------------------------------- settings */
+
+.favicon { flex-flow: row wrap; align-items: flex-start; gap: 16px 20px; }
+.favicon img { flex: none; border-radius: 4px; object-fit: contain; }
+.favicon form { flex: 1 1 260px; min-width: 0; }
+
+/* --------------------------------------------------------------- imports */
+
+.imports { margin-top: 28px; }
+/* As a table only: see .list-table for the narrow layout. */
+@container (min-width: 780px) {
+  .imports .cell-more { width: 30%; }
+}
+
+.import-note { display: flex; flex-wrap: wrap; gap: 0 18px; }
+
+.log {
+  max-height: 420px;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border-radius: 4px;
+  background: var(--tint);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- themes */
+
+.theme { display: flex; flex-direction: column; overflow: hidden; }
+.theme__picture { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; background: var(--blank); color: #4d5750; font-size: 15px; }
+.theme__picture img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: top; }
+.theme__about { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 18px 20px 20px; overflow-wrap: anywhere; }
+.theme__about :is(h2, h3) { margin: 0; font-size: 19px; line-height: 1.3; }
+.theme__about p { margin: 10px 0 0; }
+.theme__about .theme__note { margin: 2px 0 0; color: var(--ink-soft); font-size: 15px; }
+.theme__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 18px; }
+.theme__actions form { margin: 0; }
+
+/* The one the site wears comes first, and larger. */
+.theme-active { flex-flow: row wrap; margin-top: 28px; }
+.theme-active .theme__picture { flex: 1 1 360px; }
+.theme-active .theme__about { flex: 1 1 360px; padding: 28px clamp(16px, 2.6vw, 32px); }
+.theme-active h2 { font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; }
+
+.other-themes { margin-top: 32px; }
+.other-themes h2 { margin: 0 0 12px; font-size: 19px; line-height: 1.3; }
+.other-themes__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 20px; }
+
+/* -------------------------------------------------------- theme settings */
+
+.theme-settings { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px 32px; margin-top: 28px; }
+
+.theme-form { flex: 1 1 clamp(310px, 27vw, 340px); min-width: 0; padding: 4px 24px 24px; }
+.theme-form__none { padding-top: 24px; color: var(--ink-soft); }
+.theme-form .errors { margin-top: 20px; margin-bottom: 0; }
+.theme-form__actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 20px; }
+
+.setting { min-width: 0; margin: 0; padding: 20px 0; border: 0; border-bottom: 1px solid var(--rule); }
+.setting legend + .hint { margin: 0 0 12px; }
+
+/* A browser gives a legend a place of its own, above the padding. Afloat, it is
+   a line like any other. */
+.setting legend { float: left; width: 100%; margin-bottom: 4px; padding: 0; font-size: 17px; font-weight: 700; }
+.setting legend ~ * { clear: both; }
+
+.setting .check { margin-block: -8px 0; }
+
+.setting__colours { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+.swatch { width: 44px; height: 44px; padding: 0; border: 3px solid var(--panel); border-radius: 50%; box-shadow: 0 0 0 1px var(--control-edge); cursor: pointer; }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.colour-picker { width: 52px; height: 44px; margin-left: 4px; padding: 4px; border: 1px solid var(--control-edge); border-radius: 4px; background: var(--panel); cursor: pointer; }
+
+/* A few choices in one row. Each is a radio button that lies under its name. */
+.segments { display: flex; border: 1px solid var(--control-edge); border-radius: 4px; }
+.segments label { position: relative; flex: 1 1 0; min-width: 0; display: grid; cursor: pointer; }
+.segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segments span { display: grid; place-items: center; min-height: 42px; padding: 4px 6px; text-align: center; overflow-wrap: anywhere; }
+.segments .is-serif { font-family: var(--serif); }
+.segments :not(:checked):hover + span { background: var(--wash); }
+.segments :checked + span { background: var(--green); color: #fff; font-weight: 700; }
+.segments label:first-child span { border-radius: 3px 0 0 3px; }
+.segments label:last-child span { border-radius: 0 3px 3px 0; }
+.segments :focus-visible + span { outline: 2px solid var(--green); outline-offset: 3px; }
+
+.preview { flex: 999 1 376px; min-width: 0; }
+.preview__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; min-height: 44px; }
+.preview h2 { margin: 0; font-size: 19px; line-height: 1.3; }
+.preview .tabs { gap: 0 22px; }
+
+.preview__screen {
+  container-type: size;
+  position: relative;
+  height: clamp(420px, 100vh - 130px, 820px);
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid var(--control-edge);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+/* The page of a wide screen, made to fit: 1280px across, whatever the room.
+   tan(atan2()) divides one length by another, which calc() cannot. */
+.preview iframe {
+  --scale: tan(atan2(100cqw, 1280px));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: calc(100cqh / var(--scale));
+  border: 0;
+  transform: scale(var(--scale));
+  transform-origin: 0 0;
+}
+
+/* On its way: behind the page it will replace. */
+.preview iframe.is-loading { visibility: hidden; }
+
+/* No room for a wide page: the page of a phone, in its own size. */
+@container (max-width: 559px) {
+  .preview iframe { width: 100%; height: 100%; transform: none; }
+}
+
+/* ----------------------------------------------------------------- editor */
+
+/* The whole page belongs to the post: no margins, the bar at the top. */
+.admin-main-editor { display: flex; flex-direction: column; max-width: none; padding: 0; }
+.admin-main-editor .flash, .post-form .errors { margin: 0; padding-inline: clamp(16px, 2.4vw, 28px); border-radius: 0; }
+.admin-main-editor .flash { position: static; box-shadow: none; }
+
+.post-form {
+  --bar: 69px;    /* the part of the bar that stays in view */
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 8px;
+  padding: 12px clamp(16px, 2.4vw, 28px);
+  border-bottom: 1px solid var(--panel-edge);
+  background: var(--panel);
+}
+
+.editor-bar__about { display: flex; align-items: center; gap: 18px; min-height: 44px; }
+.editor-bar__about .status { white-space: normal; line-height: 1.25; }
+.editor-bar__back { flex: none; gap: 8px; margin-left: -8px; padding: 0 12px 0 8px; }
+.editor-bar__view { flex: none; margin-left: auto; padding: 0 14px; }
+
+.editor-bar__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.editor-bar__save { order: 1; padding: 0 20px; }
+
+/* Two lines, and only the second one stays: this moves the first off the screen
+   as the page scrolls. 44px and the gap. */
+@media (max-width: 1039px) {
+  .editor-bar { grid-template-columns: minmax(0, 1fr); top: -54px; }
+}
+
+@media (max-width: 479px) {
+  .editor-bar__actions > * { flex: 1 1 auto; padding: 0 8px; }
+}
+
+.post-form__body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
+
+/* The writing.
+
+   The block editor brings a toolbar and the text in one element, and the title
+   belongs between the two. So its outer elements give up their boxes, and what
+   is in them takes a place in this grid. The text of the post, and the popovers
+   of the block editor, keep the order they have among themselves: isolation. */
+.writing {
+  --writing-gutter: clamp(16px, 4vw, 24px);
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template: "tools" auto "title" auto "text" 1fr / minmax(0, 1fr);
+  background: var(--panel);
+}
+
+.writing .editor,
+.writing .iso-editor,
+.writing .iso-editor > :has(> .interface-interface-skeleton),
+.writing .interface-interface-skeleton,
+.writing .interface-interface-skeleton__editor { display: contents; }
+
+.writing .interface-interface-skeleton__header { grid-area: tools; }
+.writing .interface-interface-skeleton__body { grid-area: text; }
+
+/* The line under the toolbar, there before the block editor is. */
+.writing::before { content: ""; grid-area: tools; min-height: 57px; border-bottom: 1px solid var(--rule); }
+
+/* Beside the block editor's own settings button, which is 36px wide. */
+.writing__source { grid-area: tools; z-index: 1; align-self: center; justify-self: end; margin-right: calc(clamp(10px, 1.8vw, 20px) + 40px); font-size: 15px; }
+
+.writing__title { grid-area: title; width: 100%; max-width: 748px; margin: 0 auto; padding: 44px var(--writing-gutter) 20px; }
+
+.title-field {
+  display: block;
+  width: 100%;
+  padding: 4px 0 6px;
+  border: 0;
+  border-bottom: 1px solid var(--panel-edge);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 700 clamp(30px, 6vw, 40px)/1.15 var(--sans);
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  resize: none;
+  field-sizing: content;
+}
+
+.title-field::placeholder { color: var(--ink-soft); opacity: 1; }
+
+.writing__loading { grid-area: text; width: 100%; max-width: 748px; margin: 0 auto; padding: 0 var(--writing-gutter); color: var(--ink-soft); }
+
+/* The block markup itself. block_editor.js shows it on request, and when the
+   block editor cannot load. */
+.source {
+  grid-area: text;
+  display: none;
+  width: calc(100% - 48px);
+  max-width: 1000px;
+  min-height: 60vh;
+  margin: 0 auto 48px;
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+@media (scripting: none) {
+  .source { display: block; }
+  .writing__loading, .writing__source { display: none; }
+}
+
+/* The settings: over the writing on a narrow screen, beside it on a wide one.
+   Under the bar in both, with a scrollbar of their own. */
+.post-settings {
+  position: sticky;
+  top: var(--bar);
+  z-index: 2;
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: end;
+  width: min(380px, 100%);
+  height: calc(100dvh - var(--bar));
+  padding: 0 24px 28px;
+  border-left: 1px solid var(--panel-edge);
+  background: var(--page);
+  overflow-y: auto;
+}
+
+.post-settings:focus { outline: none; }
+
+@media (max-width: 479px) {
+  .post-settings { width: 100%; border-left: 0; }
+}
+
+@media (max-width: 1099px) {
+  .post-settings { box-shadow: -10px 0 30px rgb(28 42 33 / 0.14); }
+  .post-form:not(.is-settings-over) :is(.post-settings, .when-open) { display: none; }
+  .is-settings-over .when-closed { display: none; }
+}
+
+@media (min-width: 1100px) {
+  .post-form__body { grid-template-columns: minmax(0, 1fr) auto; }
+  .post-settings { z-index: 0; grid-column: 2; width: 340px; }
+  .is-settings-closed :is(.post-settings, .when-open) { display: none; }
+  .post-form:not(.is-settings-closed) .when-closed { display: none; }
+}
+
+.post-settings__part { display: flex; flex-direction: column; gap: 14px; padding: 22px 0; border-bottom: 1px solid var(--panel-edge); }
+.post-settings__part:last-child { border-bottom: 0; }
+.post-settings__part h2 { margin: 0; font-size: 18px; line-height: 1.3; }
+.post-settings__part > .hint { margin: 0; }
+.post-settings .field label { margin-bottom: 5px; font-size: 15px; font-weight: 400; }
+.post-settings .hint { font-size: 14px; }
+.post-settings .control { padding-inline: 12px; }
+.post-settings .text-button { align-self: flex-start; }
+
+.excerpt-field { font-family: var(--serif); }
+
+.topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 0 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.topics label { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 15px; line-height: 1.25; cursor: pointer; }
+.topics input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--green); }
+
+.cover-preview { display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 4px; background: var(--blank); color: #4d5750; font-size: 15px; }
+.cover-preview img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+
+/* Choose image. */
+.image-dialog {
+  flex-direction: column;
+  width: min(1000px, calc(100vw - 32px));
+  max-width: none;
+  height: min(760px, calc(100dvh - 32px));
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.image-dialog[open] { display: flex; }
+.image-dialog::backdrop { background: rgb(28 42 33 / 0.55); }
+.image-dialog__head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; padding: 18px 20px; border-bottom: 1px solid var(--rule); }
+.image-dialog h2 { flex: 1 0 auto; align-self: center; margin: 0; font-size: 19px; }
+.image-dialog__filter { flex: 0 1 280px; }
+.image-dialog__filter label { display: block; margin-bottom: 5px; font-size: 15px; }
+.image-dialog__grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); align-content: start; gap: 18px 16px; padding: 20px; overflow-y: auto; }
+.image-dialog__nothing { position: absolute; inset: auto 0 50%; margin: 0; color: var(--ink-soft); text-align: center; }
+
+.image-option { position: relative; display: block; min-width: 0; cursor: pointer; }
+.image-option[hidden] { display: none; }
+.image-option input { position: absolute; opacity: 0; }
+
+.image-option img, .image-option__none {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 4px;
+  background: var(--blank);
+  color: #4d5750;
+  font-size: 15px;
+  object-fit: cover;
+}
+
+.image-option__name { display: block; margin-top: 6px; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.image-option:hover :is(img, .image-option__none) { outline: 2px solid var(--control-edge); outline-offset: 2px; }
+.image-option :checked + * { outline: 3px solid var(--green); outline-offset: 2px; }
+.image-option :focus-visible + * { outline: 3px solid var(--green); outline-offset: 2px; box-shadow: 0 0 0 9px var(--wash); }
+
+/* ----------------------------------------------------------- block editor */
+
+/* The vendored block editor comes with its own look. These rules put it in the
+   admin's colours, show the text as a reader sees it, and repair what the
+   bundle leaves out. */
+.writing .iso-editor {
+  --wp-admin-theme-color: #2b6b3c;
+  --wp-admin-theme-color--rgb: 43, 107, 60;
+  --wp-admin-theme-color-darker-10: #245c33;
+  --wp-admin-theme-color-darker-10--rgb: 36, 92, 51;
+  --wp-admin-theme-color-darker-20: #1f5530;
+  --wp-admin-theme-color-darker-20--rgb: 31, 85, 48;
+}
+
+/* The bundle has no layout rules for its header, so the toolbar and the
+   settings buttons would stand one above the other. */
+.writing .editor-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 6px clamp(10px, 1.8vw, 20px); }
+.writing .editor-header__toolbar, .writing .editor-header__settings { display: flex; align-items: center; gap: 4px; }
+.writing .editor-document-tools__left { gap: 2px; padding-left: 0; }
+.writing .editor-document-tools__left > .components-button.has-icon { width: 44px; min-width: 44px; height: 44px; }
+.writing .editor-document-tools__left > .editor-document-tools__inserter-toggle.has-icon { width: 40px; min-width: 40px; height: 40px; margin-right: 8px; border-radius: 4px; }
+
+/* The library always docks a block toolbar too, even when the floating one is on:
+   in its header on a large screen, above the text on a small one. */
+.writing .iso-editor :is(.editor-collapsible-block-toolbar, .edit-post-header__block-tools-toggle, .block-editor-block-contextual-toolbar.is-unstyled) { display: none; }
+
+/* Wider than a phone. It scrolls there, or the whole page would. */
+.writing .block-editor-block-list__block-popover .block-editor-block-contextual-toolbar { max-width: calc(100vw - 2 * var(--writing-gutter)); overflow-x: auto; }
+
+/* A popover is as narrow as its content allows, which suits a menu. The block
+   settings are made for a panel of 280px. */
+.writing .iso-inspector .components-popover__content { width: 280px; max-width: calc(100vw - 32px); }
+
+/* The bundle clears the background of any button in a popover on hover, focus and
+   press. The icon of one that is switched on is white, and vanished. */
+.writing .iso-inspector .components-button.is-pressed { background-color: #1e1e1e; }
+
+/* The bundle does not say where the + of an empty post stands, so it fell under
+   the line it belongs to. */
+.writing .block-editor-default-block-appender { position: relative; }
+.writing .block-editor-default-block-appender > .block-editor-inserter { position: absolute; top: -4px; right: 0; }
+.writing .iso-editor .is-root-container .block-editor-default-block-appender__content { margin-block: 0 1em; color: var(--ink-soft); }
+
+/* The bundle also leaves out the rule that positions a block. The layer that makes
+   a spacer easy to click was then as large as the whole text: it lay over every
+   block after the spacer, and a click on one of those selected the spacer. */
+.writing .block-editor-block-list__block { position: relative; }
+
+/* The caret says where the author writes, so text gets no box around it. Any other
+   block does, or nothing would show which one the toolbar is for. */
+.writing .block-editor-rich-text__editable:focus-visible { outline: none; }
+.writing .block-editor-block-list__block:not([contenteditable="true"]):focus { outline: 2px solid var(--green); outline-offset: 2px; }
+
+/* This links to the documentation of wordpress.org. The bundle has the address
+   built in. */
+.writing .wp-block-embed__learn-more { display: none; }
+
+/* The column of the text. The root container only: a list, and each of its
+   items, has the same class for its own blocks. */
+.writing .block-editor-block-list__layout.is-root-container { max-width: 748px; margin: 0 auto; padding: 0 var(--writing-gutter) 72px; }
+
+/* The text as the Independent theme shows it. The fonts, sizes and gaps are those
+   of .entry-content in its theme.css, so change them together. */
+.writing .editor-styles-wrapper.block-editor-writing-flow {
+  --mono: Monaco, Consolas, "Andale Mono", "DejaVu Sans Mono", monospace;
+  padding: 0;
+  color: #2c302d;
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1.7;
+}
+.writing .editor-styles-wrapper p { margin-block: 0 1em; }
+
+.writing .editor-styles-wrapper :is(h1, h2, h3, h4, h5, h6) { margin-block: 32px 9.6px; font-family: var(--sans); line-height: 1.2; }
+.writing .editor-styles-wrapper h2 { font-size: 1.5em; }
+.writing .editor-styles-wrapper h3 { font-size: 1.35em; }
+.writing .is-root-container > :first-child { margin-top: 0; }
+
+.writing .editor-styles-wrapper :is(blockquote, figure) { margin-block: 32px; }
+.writing .editor-styles-wrapper blockquote { padding-left: 20px; border-left: 3px solid var(--rule); color: var(--ink-soft); }
+.writing .editor-styles-wrapper figcaption { color: var(--ink-soft); font-family: var(--sans); font-size: 12.8px; text-align: center; }
+.writing .editor-styles-wrapper :is(code, kbd) { font-family: var(--mono); font-size: 0.9em; }
+.writing .editor-styles-wrapper pre { margin-block: 1em; padding: 17.6px 20px; border-radius: 4px; background: #1c211e; color: #e6ebe7; font-family: var(--mono); font-size: 13.6px; line-height: 1.5; }
+.writing .editor-styles-wrapper pre :is(code, a) { color: inherit; font-size: inherit; }
+.writing .editor-styles-wrapper hr { max-width: 128px; margin: 40px auto; border: 0; border-top: 1px solid var(--rule); }
+
+/* Every list item is a block, with a block's space under it: a list sprawled. */
+.writing li.block-editor-block-list__block { margin-block: 0; }
+.writing :is(ul, ol).block-editor-block-list__block { padding-left: 24px; }

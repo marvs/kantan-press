@@ -13,10 +13,16 @@ class Post < ApplicationRecord
   enum :status, { draft: "draft", published: "published" }, validate: true
   enum :post_type, { post: "post", page: "page" }, prefix: :type, validate: true
 
+  # The editor's title field wraps, so what is pasted there can hold a line break.
+  normalizes :title, with: ->(title) { title.gsub(/\s*\R\s*/, " ") }
+
   validates :title, presence: true
 
   scope :live, -> { published.where(published_at: ..Time.current) }
   scope :newest_first, -> { order(published_at: :desc, id: :desc) }
+  # ESCAPE, because SQLite reads the backslash from sanitize_sql_like only when
+  # the clause names it. Without it, a search for "%" finds every post.
+  scope :title_contains, ->(text) { where("title LIKE ? ESCAPE '\\'", "%#{sanitize_sql_like(text)}%") }
   scope :in_month, ->(year, month) {
     start = Date.new(year.to_i, month.to_i, 1)
     where(published_at: start.beginning_of_day..start.end_of_month.end_of_day)
@@ -25,16 +31,27 @@ class Post < ApplicationRecord
   before_save :set_published_at
   before_save :set_content_plain
 
+  # Whether a reader can open it: what Post.live asks the database. A published
+  # post with a date to come is scheduled, and answers 404 until then.
+  def live? = published? && published_at.present? && published_at <= Time.current
+  def scheduled? = published? && !live?
+
+  # The post as the database has it. After a refused save this one holds what was
+  # typed, while readers still see the other.
+  def as_saved = Post.new(attributes.merge(attributes_in_database)).tap(&:readonly!)
+
   def approved_comments = comments.approved.order(:published_at)
 
-  # Comma-separated tag names, so the admin can create tags inline instead of
-  # only picking from ones that already exist. Raises on a name that gives no
-  # slug; Posts::Save refuses those first, with a message for the form.
-  def add_tag_names(names)
-    Tag.from_names(names).each do |tag|
-      tag.save! if tag.new_record?
-      tags << tag unless tags.include?(tag)
-    end
+  # The tags in one line, as the editor's field has them.
+  def tag_names = tags.map(&:name).sort_by(&:downcase).join(", ")
+
+  # The tags such a line names. A new one is not saved.
+  #
+  # The post's own line gives back the post's own tags, without reading the
+  # names: an imported tag can have a comma in its name, and a save that did not
+  # touch the field would split it in two.
+  def tags_named(line)
+    line.to_s.strip == tag_names ? tags.to_a : Tag.from_names(line, preferred: tags)
   end
 
   private
