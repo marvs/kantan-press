@@ -149,12 +149,14 @@ module Wordpress
       end
 
       # WordPress writes "0000-00-00 00:00:00" for records that were never
-      # published, and _gmt is empty on some older exports.
+      # published, and _gmt is empty on some older exports. The other date is in
+      # the old site's own zone. Asked for here, not taken from Time.zone, because
+      # a rake task has no request that sets it.
       def parse_time(gmt, local)
-        [ [ gmt, "UTC" ], [ local, nil ] ].each do |value, zone|
+        [ [ gmt, Time.find_zone("UTC") ], [ local, KantanPress::Config.time_zone ] ].each do |value, zone|
           next if value.blank? || value.start_with?("0000-00-00")
 
-          parsed = zone ? Time.find_zone("UTC").parse(value) : Time.zone.parse(value)
+          parsed = zone.parse(value)
           return parsed if parsed
         end
         nil

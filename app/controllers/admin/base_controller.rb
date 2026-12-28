@@ -4,9 +4,20 @@ module Admin
   class BaseController < ApplicationController
     layout "admin"
 
+    before_action :leave_session_cookie, if: :beside_the_page?
+
     helper_method :page_params, :as_sentence
 
     private
+      # A script sends autosaves and images, and Turbo asks for a page as soon as
+      # the mouse rests on its link. Such an answer can arrive in the middle of a
+      # save. It would bring back the session from before, without "Post saved.".
+      def beside_the_page? = request.format.json? || request.headers["X-Sec-Purpose"] == "prefetch"
+
+      def leave_session_cookie
+        request.session_options[:skip] = true
+      end
+
       # A script that is sent to the sign-in page gets that page as its answer,
       # and "200 OK" with it.
       def request_authentication

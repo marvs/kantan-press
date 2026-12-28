@@ -2,7 +2,7 @@ module Admin
   class SettingsController < BaseController
     # The allow-list. Anything not named here cannot be written from the form,
     # so a submitted "s3_secret_access_key" is dropped rather than stored.
-    FIELDS = %w[site_title site_description posts_per_page google_analytics_id publish_new_comments].freeze
+    FIELDS = %w[site_title site_description time_zone posts_per_page google_analytics_id publish_new_comments].freeze
 
     def show
       @settings = SiteSetting.to_h
@@ -46,6 +46,12 @@ module Admin
 
       def validate(settings)
         errors = {}
+        time_zone = settings["time_zone"]
+
+        if time_zone.present? && KantanPress::TimeZones.names.exclude?(time_zone)
+          errors["time_zone"] = "Time zone must be one from the list"
+        end
+
         per_page = settings["posts_per_page"]
 
         if per_page.present? && !valid_per_page?(per_page)

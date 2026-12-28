@@ -81,6 +81,7 @@
     var known = null; // What the server has, once this page has sent something.
     var sending = null; // The autosave on its way.
     var failure = null; // The last one, when it failed.
+    var waiting = null; // The save button, pressed while an image was uploading.
     var submitted = null; // The form of this page that is on its way.
     var isKeptBack = false; // Its answer would have taken the editor away.
     var isGivenUp = false; // The author agreed to lose the last changes.
@@ -215,6 +216,11 @@
     // --- Telling the author ---------------------------------------------------
 
     function show(isKept) {
+      var age = strip && strip.querySelector("[data-autosave-age]");
+      if (age) age.remove();
+      if (strip && !isKept) strip.remove();
+      if (waiting) return;
+
       var time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       note.textContent = isKept ? "Autosaved " + time : "";
 
@@ -225,10 +231,6 @@
         when.textContent = " " + time;
         note.replaceChildren("Autosaved", when, ", not live yet");
       }
-
-      var age = strip && strip.querySelector("[data-autosave-age]");
-      if (age) age.remove();
-      if (strip && !isKept) strip.remove();
     }
 
     // Only when it says something else: a screen reader reads each change.
@@ -258,11 +260,16 @@
 
     // --- Before something takes the page away ---------------------------------
 
+    // The featured image, or one in the text. No autosave has it until then.
+    function isUploading() {
+      return picture.files.length > 0 || form.uploads > 0;
+    }
+
     // Answers if the server has everything.
     function flush() {
       if (!sending && isUnsent()) send();
       if (sending) return sending.done.then(function (isDone) { return isDone && flush(); });
-      return Promise.resolve(!picture.files.length);
+      return Promise.resolve(!isUploading());
     }
 
     function leave(go) {
@@ -274,7 +281,7 @@
     }
 
     listen(document, "turbo:before-visit", function (event) {
-      if (submitted || isGivenUp || !(sending || isUnsent() || picture.files.length)) return;
+      if (submitted || isGivenUp || !(sending || isUnsent() || isUploading())) return;
       event.preventDefault();
       leave(function () { window.Turbo.visit(event.detail.url); });
     });
@@ -291,7 +298,7 @@
     listen(window, "beforeunload", function (event) {
       sendLast();
       if (submitted || isGivenUp) return;
-      if (picture.files.length || failure || (sending && !sending.outlivesPage)) event.preventDefault();
+      if (isUploading() || failure || (sending && !sending.outlivesPage)) event.preventDefault();
     });
 
     // On a phone, a tab in the background can be gone without another event.
@@ -303,6 +310,27 @@
     listen(window, "online", catchUp);
 
     // --- The forms of the page ------------------------------------------------
+
+    // The text has only an empty place for an image that is on its way: see
+    // mediaUpload in block_editor.js. A save now would lose the image, so it waits.
+    // Preview stores nothing. media_picker.js does the same for the featured image.
+    listen(form, "submit", function (event) {
+      var isPreview = event.submitter && event.submitter.dataset.turbo === "false";
+      if (!form.uploads || isPreview) return;
+
+      event.preventDefault();
+      waiting = event.submitter;
+      note.textContent = "Saving after the upload…";
+    });
+
+    listen(form, "post:uploaded", function () {
+      if (form.uploads || !waiting) return;
+
+      var pressed = waiting;
+      waiting = null;
+      note.textContent = "";
+      form.requestSubmit(pressed);
+    });
 
     // The page that comes next does not have what is typed from here on.
     function hold(sent) {

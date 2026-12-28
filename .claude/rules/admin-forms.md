@@ -2,6 +2,8 @@
 paths:
   - "app/views/admin/**/*.erb"
   - "app/controllers/admin/**/*.rb"
+  - "app/controllers/concerns/admin/**/*.rb"
+  - "app/models/post_autosave.rb"
   - "app/services/posts/**/*.rb"
   - "app/javascript/**/*.js"
   - "spec/requests/admin/**/*.rb"
@@ -53,9 +55,20 @@ and `20261227_independent_redesign.md` its layout ("Follow-up 2") and its autosa
 - **A page that writes on its own says which version it knows, and the server refuses an
   older page with a 409.** The same post can be open in another tab or on a phone, and the
   older page would write over the newer text. `PostAutosave.known_to`.
+- **A page can stay open during a deploy, and then it sends the old form.** When a new field says
+  how to read another one, a form without it means what the old page showed. A form with no
+  `time_zone` is in UTC, as every page was before. `Admin::PostParams#moment`.
 - **A script that calls the admin sends `Accept: application/json`.** Signed out, it gets a
   401 then. Without the header, `fetch` follows the redirect, and the sign-in page comes back
   with "200 OK". `Admin::BaseController#request_authentication`.
+- **An answer that runs beside the page writes no session cookie.** The notice after a save is
+  in that cookie. An answer that arrives in the middle of the save puts the older session back,
+  and "Post saved." never shows. `Admin::BaseController#beside_the_page?` knows the request of a
+  script (JSON) and a page that Turbo asks for in advance. The controller of a page in a frame
+  overrides it: `Admin::ThemePreviewsController`.
+- **A file that is on its way is an unsaved change.** A save waits for it, and a link asks
+  first. `form.uploads` counts the images in the text: `mediaUpload` in `block_editor.js`. The
+  file of the featured image stays in its field until the library has it: `media_picker.js`.
 - **A page that opens with text from the server has `before_action :no_store` when that text
   changes while the page is open.** The Back button otherwise shows the page as the browser
   stored it, with the older text. `Admin::PostsController`.

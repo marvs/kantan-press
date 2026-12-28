@@ -29,6 +29,12 @@ module Themes
       ActiveSupport::NumberHelper.number_to_delimited(number)
     end
 
+    # Liquid's own filter, with one difference: {{ "now" | date: "%Y" }} is the
+    # time on the site. Liquid takes it from the clock of the server.
+    def date(input, format)
+      super(%w[now today].include?(input.to_s.downcase) ? Time.current : input, format)
+    end
+
     private
       def routes = Rails.application.routes.url_helpers
   end

@@ -42,7 +42,7 @@ RSpec.describe "Admin::Settings" do
       get admin_settings_path
 
       expect(form.css("label[for]").to_h { |label| [ label.text.squish, form.at_css("##{label["for"]}")["name"] ] }).to eq(
-        "Site title" => "settings[site_title]", "Tagline" => "settings[site_description]",
+        "Site title" => "settings[site_title]", "Tagline" => "settings[site_description]", "Time zone" => "settings[time_zone]",
         "Posts per page" => "settings[posts_per_page]", "Google Analytics ID" => "settings[google_analytics_id]",
         "Publish new comments at once" => "settings[publish_new_comments]"
       )
@@ -99,6 +99,84 @@ RSpec.describe "Admin::Settings" do
       SiteSetting.reset_cache!
 
       expect(KantanPress::Config.site_title).to eq("Kantan Press")
+    end
+
+    describe "the time zone" do
+      def field = form.at_css("select#settings_time_zone")
+      def chosen = field.css("option[selected]").map { |option| option["value"] }
+
+      it "lists the cities by their part of the world, by name" do
+        get admin_settings_path
+
+        expect(field.css("optgroup").map { |group| group["label"] })
+          .to eq(%w[UTC Africa America Antarctica Arctic Asia Atlantic Australia Europe Indian Pacific])
+        expect(field.at_css("optgroup[label=Asia] option[value='Asia/Manila']").text).to eq("Manila")
+        expect(field.at_css("optgroup[label=America] option[value='America/Argentina/Buenos_Aires']").text).to eq("Buenos Aires, Argentina")
+
+        america = field.css("optgroup[label=America] option").map(&:text)
+        expect(america).to eq(america.sort)
+      end
+
+      it "saves the choice and shows it again" do
+        patch admin_settings_path, params: { settings: { time_zone: "Asia/Manila" } }
+
+        expect(response).to redirect_to(admin_settings_path)
+        expect(KantanPress::Config.time_zone.name).to eq("Asia/Manila")
+
+        follow_redirect!
+        expect(chosen).to eq([ "Asia/Manila" ])
+      end
+
+      # Without a choice the site still has a zone, and the form says which.
+      it "names the server's own zone first, for a site that chooses none" do
+        get admin_settings_path
+        expect([ field.at_css("option")["value"], field.at_css("option").text ]).to eq([ "", "The server's own setting (UTC)" ])
+        expect(chosen).to be_empty
+
+        allow(KantanPress::Config).to receive(:setting).and_call_original
+        allow(KantanPress::Config).to receive(:setting).with(:time_zone).and_return("America/New_York")
+
+        get admin_settings_path
+        expect(field.at_css("option").text).to eq("The server's own setting (New York)")
+      end
+
+      it "can be cleared again" do
+        SiteSetting.set(:time_zone, "Asia/Manila")
+
+        patch admin_settings_path, params: { settings: { time_zone: "" } }
+
+        expect(response).to redirect_to(admin_settings_path)
+        expect(KantanPress::Config.time_zone.name).to eq("UTC")
+      end
+
+      # The clock on the wall tells the owner if the choice was right.
+      it "says what it is for, and what time it is there" do
+        travel_to Time.utc(2026, 12, 28, 9, 43)
+
+        get admin_settings_path
+
+        expect(note("settings_time_zone").text.squish)
+          .to eq("Every date on the site uses it, and so does the publish date of a post. It is now 9:43 AM on December 28 in UTC.")
+      end
+
+      it "refuses a name that is not in the list, and saves nothing" do
+        [ "Asia/Nowhere", "Etc/GMT-8", "Singapore", "Manila" ].each do |name|
+          patch admin_settings_path, params: { settings: { site_title: "Tech and FI", time_zone: name } }
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(note("settings_time_zone").text.squish).to eq("Time zone must be one from the list.")
+          expect(field["aria-invalid"]).to eq("true")
+        end
+        expect(SiteSetting.to_h).to be_empty
+      end
+
+      it "refuses an uploaded file rather than raising" do
+        file = Rack::Test::UploadedFile.new(StringIO.new("x"), "text/plain", original_filename: "zone.txt")
+
+        patch admin_settings_path, params: { settings: { time_zone: file } }
+
+        expect(response).to have_http_status(:unprocessable_content)
+      end
     end
 
     describe "posts per page" do

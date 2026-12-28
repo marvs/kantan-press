@@ -40,12 +40,22 @@ RSpec.describe AdminHelper do
 
     it "counts back to last week, then gives the date" do
       expect(words(20.minutes.ago)).to eq("20 minutes ago")
-      expect(words(11.hours.ago)).to eq("about 11 hours ago")
-      expect(words(13.hours.ago)).to eq("yesterday")
-      expect(words(3.days.ago)).to eq("3 days ago")
+      expect(words(23.hours.ago)).to eq("about 23 hours ago")
+      expect(words(1.day.ago)).to eq("yesterday")
+      expect(words(47.hours.ago)).to eq("yesterday")
+      expect(words(2.days.ago)).to eq("2 days ago")
+      expect(words(6.days.ago)).to eq("6 days ago")
       expect(words(7.days.ago)).to eq("last week")
       expect(words(13.days.ago)).to eq("last week")
       expect(words(14.days.ago)).to eq("May 6, 2026")
+    end
+
+    # Three minutes past midnight, that text is still only minutes old.
+    it "does not say yesterday because the date has changed" do
+      travel_to Time.utc(2026, 5, 20, 0, 3)
+
+      expect(words(5.minutes.ago)).to eq("5 minutes ago")
+      expect(words(2.hours.ago)).to eq("about 2 hours ago")
     end
   end
 

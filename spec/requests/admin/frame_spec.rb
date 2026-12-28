@@ -73,6 +73,68 @@ RSpec.describe "the admin's frame" do
 
       expect(page.css("main .flash")).to be_empty
     end
+
+    # It travels in the session cookie, and the answer to any other request writes
+    # that cookie again. One that arrives in the middle of a save took the message
+    # away. So a request that runs beside the page gets no cookie back.
+    describe "with requests beside the page" do
+      # In a before rather than an around: it has to start after sign_in, whose
+      # own request carries no token. The token is what makes a page use the session.
+      before { ActionController::Base.allow_forgery_protection = true }
+      after { ActionController::Base.allow_forgery_protection = false }
+
+      def writes_the_session? = response.cookies.key?(Rails.application.config.session_options[:key])
+
+      def as_a_script
+        get admin_posts_path
+        { "Accept" => "application/json", "X-CSRF-Token" => page.at_css("meta[name=csrf-token]")["content"] }
+      end
+
+      it "leaves the session to a page that somebody opens" do
+        get admin_posts_path
+
+        expect(writes_the_session?).to be(true)
+      end
+
+      it "is safe from a page that Turbo asks for when the mouse is on its link" do
+        get admin_posts_path, headers: { "X-Sec-Purpose" => "prefetch" }
+
+        expect(response).to have_http_status(:ok)
+        expect(writes_the_session?).to be(false)
+      end
+
+      it "is safe from an autosave, and from the end of one" do
+        record = create(:post)
+        headers = as_a_script
+
+        put admin_post_autosave_path(post_id: record.id, page_token: "tab"), params: { post: { title: "Typed" } }, headers: headers
+        expect(response).to have_http_status(:ok)
+        expect(writes_the_session?).to be(false)
+
+        delete admin_post_autosave_path(post_id: record.id, page_token: "tab"), headers: headers
+        expect(response).to have_http_status(:no_content)
+        expect(writes_the_session?).to be(false)
+      end
+
+      it "is safe from an image on its way to the library" do
+        post upload_admin_media_items_path, headers: as_a_script
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(writes_the_session?).to be(false)
+      end
+
+      # A post has the comment form, and the form has a token.
+      it "is safe from the preview of a theme" do
+        allow(KantanPress::Config).to receive_messages(turnstile_site_key: "site-key", turnstile_secret_key: "secret-key")
+        create(:post)
+
+        get admin_theme_preview_path("independent", view: "post")
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("authenticity_token")
+        expect(writes_the_session?).to be(false)
+      end
+    end
   end
 
   describe "the stylesheets" do

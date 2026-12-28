@@ -19,6 +19,11 @@
     <div class="section__body">
       <%= field_with_note form, :site_title, "Site title", value: @settings["site_title"] %>
       <%= field_with_note form, :site_description, "Tagline", value: @settings["site_description"] %>
+      <%= field_with_note form, :time_zone, "Time zone", choices: time_zone_choices, selected: @settings["time_zone"],
+            include_blank: "The server's own setting (#{zone_place(KantanPress::Config.default_time_zone)})",
+            hint: "Every date on the site uses it, and so does the publish date of a post. " \
+                  "It is now #{Time.current.strftime("%-I:%M %p on %B %-d")} in #{zone_place}.",
+            error: @errors["time_zone"] %>
       <%= field_with_note form, :posts_per_page, "Posts per page", value: @settings["posts_per_page"],
             hint: "Between #{range.min} and #{range.max}.", error: @errors["posts_per_page"], inputmode: "numeric", size: 6 %>
     </div>

@@ -13,8 +13,8 @@
 <%# Which autosave belongs to this page: of a post, with the version that the text
     on the page started from, or of a new post. seen is the time of the one that
     the page opened with: see PostAutosave.known_to. %>
-<% autosave_key = saved ? { post_id: post.id, based_on: (@autosave&.based_on || saved.updated_at).iso8601(6) } : { token: @autosave_key[:token] } %>
-<% autosave_key[:seen] = @autosave.updated_at.iso8601(6) if @autosave %>
+<% autosave_key = saved ? { post_id: post.id, based_on: (@autosave&.based_on || saved.updated_at).utc.iso8601(6) } : { token: @autosave_key[:token] } %>
+<% autosave_key[:seen] = @autosave.updated_at.utc.iso8601(6) if @autosave %>
 
 <%# The session-wide token, the same one the layout's csrf-token meta tag has.
     Rails' default is a token tied to this form's own address, and the Preview
@@ -30,6 +30,8 @@
   <%= saved ? hidden_field_tag(:based_on, autosave_key[:based_on]) : hidden_field_tag(:autosave, autosave_key[:token]) %>
   <%= hidden_field_tag :seen, autosave_key[:seen] %>
   <%= hidden_field_tag :page_token, nil, id: nil %>
+  <%# The zone that the publish date is shown in: see Admin::PostParams. %>
+  <%= hidden_field_tag :time_zone, Time.zone.name, id: nil %>
 
   <div class="editor-bar">
     <div class="editor-bar__about">

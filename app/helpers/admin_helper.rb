@@ -32,12 +32,16 @@ module AdminHelper
   end
 
   # When something happened, as a person would say it, and the date once that
-  # says more. For a time in the past.
+  # says more. For a time in the past. It counts whole days back from now, not
+  # dates: a date changes at midnight, and what someone typed five minutes ago
+  # would be from "yesterday".
   def friendly_time(time)
-    case (Date.current - time.to_date).to_i
+    days = ((Time.current - time) / 1.day).floor
+
+    case days
     when ..0 then "#{time_ago_in_words(time)} ago"
     when 1 then "yesterday"
-    when 2..6 then "#{(Date.current - time.to_date).to_i} days ago"
+    when 2..6 then "#{days} days ago"
     when 7..13 then "last week"
     else l(time.to_date, format: :long)
     end
@@ -61,14 +65,25 @@ module AdminHelper
 
   # A field of a form that has no record behind it: its name, the field, and a
   # line that says what it is for, or what is wrong with it. type is a method of
-  # the form builder. An error comes without its full stop, as Rails writes one.
-  def field_with_note(form, name, label, type: :text_field, hint: nil, error: nil, **options)
+  # the form builder. With choices it is a select, and options are those of
+  # form.select. An error comes without its full stop, as Rails writes one.
+  def field_with_note(form, name, label, type: :text_field, choices: nil, hint: nil, error: nil, **options)
     note_id = form.field_id(name, :note)
     note = error ? tag.p("#{error}.", id: note_id, class: "field-error") : (tag.p(hint, id: note_id, class: "hint") if hint)
-    aria = { describedby: (note_id if note), invalid: ("true" if error) }
-    field = form.public_send(type, name, class: "control", aria: aria, **options)
+    attributes = { class: "control", aria: { describedby: (note_id if note), invalid: ("true" if error) } }
+    field = choices ? form.select(name, choices, options, attributes) : form.public_send(type, name, **attributes, **options)
 
     tag.div(safe_join([ form.label(name, label), field, note ].compact), class: "field")
+  end
+
+  # The time zone of the page, or another one, as people name it: "Manila".
+  def zone_place(zone = Time.zone) = KantanPress::TimeZones.place(zone.name)
+
+  # For a select: the cities of each part of the world, by name.
+  def time_zone_choices
+    KantanPress::TimeZones.names.group_by { |name| name.split("/").first }.transform_values do |names|
+      names.map { |name| [ KantanPress::TimeZones.place(name), name ] }.sort
+    end
   end
 
   # The line in the editor's bar. saved is Post#as_saved, or nil for a post that
@@ -103,7 +118,7 @@ module AdminHelper
   # that address, with the fields that the page opened with, unsaved. For a new
   # post it puts the token in the page's own address, so a reload finds it.
   def autosave_data(key, saved, autosave)
-    { autosave_url: admin_post_autosave_path(key), autosave_kept: autosave&.fields.to_h.keys.to_json,
+    { autosave_url: admin_post_autosave_path(**key, time_zone: Time.zone.name), autosave_kept: autosave&.fields.to_h.keys.to_json,
       autosave_live: (true if saved&.live?), autosave_address: (new_admin_post_path(autosave: key[:token]) if key[:token]) }.compact
   end
 

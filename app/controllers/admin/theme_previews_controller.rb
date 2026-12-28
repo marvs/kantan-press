@@ -23,6 +23,9 @@ module Admin
     end
 
     private
+      # The frame loads while the author can already press "Save settings".
+      def beside_the_page? = true
+
       def load_theme
         @theme = Theme.find_or_initialize_by(slug: params[:theme_slug].to_s)
 

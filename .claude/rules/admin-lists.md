@@ -35,6 +35,9 @@ explains it. Comments and Media work the same way.
 - **A question, its button and its notice use one verb,** and it names what happens to this
   row. "Delete forever", "Delete this comment forever?", "Comment deleted forever." A draft
   with a later date has "Schedule", not "Publish".
+- **Say how long ago something was with `AdminHelper#friendly_time`.** It counts back from now.
+  A count of dates is wrong just after midnight: a text of five minutes ago is then from
+  "yesterday".
 - **A number for each row comes from one grouped query in the controller**
   (`@comment_counts`), never from the row. Count the queries of the list with few rows and
   with more: "does not ask the database again for each row" in `post_list_spec.rb`.

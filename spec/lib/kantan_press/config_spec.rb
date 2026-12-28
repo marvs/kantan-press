@@ -125,6 +125,51 @@ RSpec.describe KantanPress::Config do
     end
   end
 
+  describe ".time_zone" do
+    it "is UTC until someone chooses one" do
+      expect(described_class.time_zone.name).to eq("UTC")
+    end
+
+    it "prefers the admin's saved value to ENV" do
+      ENV["KANTAN_TIME_ZONE"] = "Europe/London"
+      SiteSetting.set(:time_zone, "Asia/Manila")
+
+      expect(described_class.time_zone.name).to eq("Asia/Manila")
+    end
+
+    it "falls back to ENV when nothing is saved" do
+      ENV["KANTAN_TIME_ZONE"] = "Europe/London"
+
+      expect(described_class.time_zone.name).to eq("Europe/London")
+    end
+
+    # Every page needs a zone. ENV never goes through the form, and a name can be
+    # gone from the next version of the server's time zone data.
+    it "passes over a name that the server does not know" do
+      ENV["KANTAN_TIME_ZONE"] = "Europe/London"
+
+      [ "Asia/Nowhere", "UTC+8", "asia/manila", "../../etc/passwd" ].each do |name|
+        SiteSetting.set(:time_zone, name)
+
+        expect(described_class.time_zone.name).to eq("Europe/London"), "#{name.inspect} was accepted"
+      end
+
+      ENV["KANTAN_TIME_ZONE"] = "Manila"
+      expect(described_class.time_zone.name).to eq("UTC")
+    end
+  end
+
+  # What the form offers in place of a choice.
+  describe ".default_time_zone" do
+    it "is the server's own, whatever the admin chose" do
+      SiteSetting.set(:time_zone, "Asia/Manila")
+      expect(described_class.default_time_zone.name).to eq("UTC")
+
+      ENV["KANTAN_TIME_ZONE"] = "Europe/London"
+      expect(described_class.default_time_zone.name).to eq("Europe/London")
+    end
+  end
+
   describe ".google_analytics_id" do
     it "is nil until someone sets one, so nothing is tracked by default" do
       expect(described_class.google_analytics_id).to be_nil

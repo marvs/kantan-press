@@ -166,6 +166,17 @@ RSpec.describe Themes::Renderer do
       expect(described_class.call(bundle: theme, template: "post")).to eq("/feed")
     end
 
+    # The year in a footer, for example. Liquid itself reads the clock of the
+    # server, which is not in the site's time zone.
+    it "dates now in the site's time zone" do
+      theme = bundle(templates: { "layout" => "{{ content_for_layout }}",
+                                  "post" => "{{ 'now' | date: '%Y' }} {{ 'Today' | date: '%Y' }} {{ '2025-12-31' | date: '%Y' }}" })
+      travel_to Time.utc(2025, 12, 31, 17, 30)
+
+      expect(described_class.call(bundle: theme, template: "post")).to eq("2025 2025 2025")
+      Time.use_zone("Asia/Manila") { expect(described_class.call(bundle: theme, template: "post")).to eq("2026 2026 2025") }
+    end
+
     it "formats a word count with thousands separators" do
       theme = bundle(templates: { "layout" => "{{ content_for_layout }}", "post" => "{{ 1337 | number_with_delimiter }}" })
 

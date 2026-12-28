@@ -54,7 +54,10 @@ No configuration is needed for local development. Images are saved to
 
 1. In WordPress, go to **Tools → Export**, choose **All content** and download
    the file.
-2. In Kantan Press, go to **Admin → Import** and upload it.
+2. In Kantan Press, go to **Admin → Settings** and choose the time zone of the old
+   site. Otherwise some posts show the day before or after. WordPress has it under
+   **Settings → General**.
+3. Go to **Admin → Import** and upload the file.
 
 The import creates the posts first, then downloads each image from the old site
 in a background job. Keep the old site online until the images are done. The
@@ -116,6 +119,7 @@ Settings come from environment variables or from Rails credentials under
 |---|---|
 | `KANTAN_SITE_TITLE` | Site name. Defaults to "Kantan Press". * |
 | `KANTAN_SITE_DESCRIPTION` | Tagline. * |
+| `KANTAN_TIME_ZONE` | Time zone of the site, such as `Asia/Manila`. Dates are shown and publish times are typed in it. Defaults to `UTC`. * |
 | `KANTAN_GOOGLE_ANALYTICS_ID` | GA4 measurement ID, such as `G-XXXXXXXXXX`. * |
 | `KANTAN_PUBLISH_NEW_COMMENTS` | `1` shows a reader's comment at once. Anything else holds it for approval, which is the default. * |
 | `KANTAN_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key for the comment form. Public: it goes into the page. |

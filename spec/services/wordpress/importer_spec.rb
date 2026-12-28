@@ -29,14 +29,16 @@ RSpec.describe Wordpress::Importer do
 
   after { FileUtils.remove_entry(@export_dir, true) if @export_dir }
 
-  def post_item(id:, slug:, link: "https://techandfi.com/#{slug}/", comments: "", content: "<p>Body of #{slug}.</p>")
+  def post_item(id:, slug:, link: "https://techandfi.com/#{slug}/", comments: "", content: "<p>Body of #{slug}.</p>",
+                gmt: "2026-05-27 14:51:27", local: "2026-05-27 22:51:27")
     <<~XML
       <item>
         <title><![CDATA[Post #{slug}]]></title>
         <link>#{link}</link>
         <content:encoded><![CDATA[#{content}]]></content:encoded>
         <wp:post_id>#{id}</wp:post_id>
-        <wp:post_date_gmt><![CDATA[2026-05-27 14:51:27]]></wp:post_date_gmt>
+        <wp:post_date><![CDATA[#{local}]]></wp:post_date>
+        <wp:post_date_gmt><![CDATA[#{gmt}]]></wp:post_date_gmt>
         <wp:post_name><![CDATA[#{slug}]]></wp:post_name>
         <wp:status><![CDATA[publish]]></wp:status>
         <wp:post_type><![CDATA[post]]></wp:post_type>
@@ -46,12 +48,13 @@ RSpec.describe Wordpress::Importer do
   end
 
   # approved is WordPress's own value: "1", "0", "spam" or "trash".
-  def comment_item(id:, content:, approved: "1", parent: 0, author: "Reader")
+  def comment_item(id:, content:, approved: "1", parent: 0, author: "Reader", gmt: "2026-05-28 00:00:00", local: "2026-05-28 08:00:00")
     <<~XML
       <wp:comment>
         <wp:comment_id>#{id}</wp:comment_id>
         <wp:comment_author><![CDATA[#{author}]]></wp:comment_author>
-        <wp:comment_date_gmt><![CDATA[2026-05-28 00:00:00]]></wp:comment_date_gmt>
+        <wp:comment_date><![CDATA[#{local}]]></wp:comment_date>
+        <wp:comment_date_gmt><![CDATA[#{gmt}]]></wp:comment_date_gmt>
         <wp:comment_content><![CDATA[#{content}]]></wp:comment_content>
         <wp:comment_approved><![CDATA[#{approved}]]></wp:comment_approved>
         <wp:comment_parent>#{parent}</wp:comment_parent>
@@ -69,6 +72,50 @@ RSpec.describe Wordpress::Importer do
         <wp:attachment_url><![CDATA[#{url}]]></wp:attachment_url>
       </item>
     XML
+  end
+
+  # WordPress gives a draft its local date only, and an older export can leave
+  # GMT out everywhere. The zone of that date is a setting of the old site, and
+  # the export does not have it.
+  describe "a date without GMT" do
+    let(:export) do
+      post_item(id: 1, slug: "draft", gmt: "0000-00-00 00:00:00",
+                comments: comment_item(id: 5, content: "Hello", gmt: ""))
+    end
+
+    it "is in the site's time zone, whoever starts the import" do
+      SiteSetting.set(:time_zone, "Asia/Manila")
+      import_export(export)
+
+      expect(Time.zone.name).to eq("UTC")
+      expect(Post.sole.published_at).to eq(Time.utc(2026, 5, 27, 14, 51, 27))
+      expect(Comment.sole.published_at).to eq(Time.utc(2026, 5, 28))
+    end
+
+    it "is put right by another import when the owner chooses the zone later" do
+      import_export(export)
+      expect(Post.sole.published_at).to eq(Time.utc(2026, 5, 27, 22, 51, 27))
+
+      SiteSetting.set(:time_zone, "Asia/Manila")
+      import_export(export)
+      expect(Post.sole.published_at).to eq(Time.utc(2026, 5, 27, 14, 51, 27))
+    end
+
+    it "does not count where there is GMT" do
+      SiteSetting.set(:time_zone, "America/New_York")
+      import_export(post_item(id: 1, slug: "live", comments: comment_item(id: 5, content: "Hello")))
+
+      expect(Post.sole.published_at).to eq(Time.utc(2026, 5, 27, 14, 51, 27))
+      expect(Comment.sole.published_at).to eq(Time.utc(2026, 5, 28))
+    end
+
+    # An old site in UTC has the same text for both.
+    it "does not count where GMT says the same" do
+      SiteSetting.set(:time_zone, "Asia/Manila")
+      import_export(post_item(id: 1, slug: "live", gmt: "2026-05-27 14:51:27", local: "2026-05-27 14:51:27"))
+
+      expect(Post.sole.published_at).to eq(Time.utc(2026, 5, 27, 14, 51, 27))
+    end
   end
 
   describe "taxonomies" do

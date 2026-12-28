@@ -38,8 +38,9 @@ class MediaItem < ApplicationRecord
   end
 
   # The first day of the month in the key, or of the month the row was made in.
+  # That one is in UTC, as in NEWEST_MONTH_FIRST: SQLite has no other time zone.
   def month
     year, number = key.match(MONTH_IN_KEY)&.captures
-    year ? Date.new(year.to_i, number.to_i) : created_at.to_date.beginning_of_month
+    year ? Date.new(year.to_i, number.to_i) : created_at.utc.to_date.beginning_of_month
   end
 end

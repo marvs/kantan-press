@@ -162,7 +162,7 @@ Given to `post.liquid` and `page.liquid`, and looped over as `posts` in
 | `post.body_html` | **Raw.** The stored block markup, with oEmbed URLs resolved |
 | `post.excerpt` | Escaped plain text |
 | `post.excerpt_html` | **Raw.** The hand-written excerpt if there is one |
-| `post.published_at`, `post.updated_at` | Times — use the `date` filter |
+| `post.published_at`, `post.updated_at` | Times in the site's time zone — use the `date` filter |
 | `post.word_count` | Integer |
 | `post.author_name` | The author's display name from Admin → Profile, else the part of their email before the `@`. Never the whole address. May be blank on imported posts |
 | `post.categories`, `post.tags` | Each has `name`, `slug`, `url` |
@@ -180,7 +180,7 @@ Given to `post.liquid` and `page.liquid`, and looped over as `posts` in
 | `comment.author_name` | Escaped. "Anonymous" when an imported comment has none |
 | `comment.author_url` | Escaped, and empty unless http/https |
 | `comment.content_html` | **Sanitized** — the one field the public wrote |
-| `comment.published_at` | |
+| `comment.published_at` | A time in the site's time zone, as on a post |
 | `comment.initials` | Escaped. For an avatar: the first letters of the first and last words of the name, upper case. "A" for a comment with no name |
 | `comment.avatar_hue` | An integer from 0 to 359, taken from the name. The same name always gets the same hue. Put it in a style attribute: `style="--hue: {{ comment.avatar_hue }}"` |
 | `comment.reply` | True when the comment shows under the one it answers. Indent it. A reply whose parent is hidden shows at the top level, with `reply` false |
@@ -356,6 +356,7 @@ On top of Liquid's own (`date`, `escape`, `strip_html`, `truncate`, …):
 | `{{ slug \| category_url }}`, `{{ slug \| tag_url }}` | `/category/slug/`, `/tag/slug/` |
 | `{{ year \| archive_url: month }}` | `/2026/07/`, with a two-digit month |
 | `{{ 1337 \| number_with_delimiter }}` | `1,337` |
+| `{{ 'now' \| date: '%Y' }}` | Liquid's own filter. `now` is the time in the site's time zone |
 
 Post and archive URLs end with a slash, as WordPress wrote them. The form
 without the slash is a 301 to it. Build links with these filters or with

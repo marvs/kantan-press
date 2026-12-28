@@ -68,6 +68,44 @@ RSpec.describe "the post editor" do
     end
   end
 
+  # The field shows a time without its zone, so the line under it says which.
+  describe "the publish date" do
+    let(:field) { page.at_css("#post_published_at") }
+    let(:hint) { page.at_css("##{field["aria-describedby"]}") }
+
+    it "names the time zone that it is in" do
+      SiteSetting.set(:time_zone, "Asia/Manila")
+
+      get new_admin_post_path
+
+      expect(hint.text.squish).to eq("Date and time in Manila.")
+    end
+
+    it "leads to the setting while nobody has chosen one" do
+      get new_admin_post_path
+
+      expect(hint.text.squish).to eq("Date and time in UTC. Choose your time zone in Settings.")
+      expect(hint.at_css("a").to_h).to include("href" => admin_settings_path)
+    end
+
+    it "takes the server's own setting for a choice" do
+      allow(KantanPress::Config).to receive(:setting).and_call_original
+      allow(KantanPress::Config).to receive(:setting).with(:time_zone).and_return("America/New_York")
+
+      get new_admin_post_path
+
+      expect(hint.text.squish).to eq("Date and time in New York.")
+    end
+
+    # By itself, a browser allows whole minutes from the saved time on. For a post
+    # from 14:51:27, it refuses nine o'clock and does not send the form.
+    it "takes a time without the seconds of the saved one" do
+      get edit_admin_post_path(create(:post, published_at: Time.utc(2026, 5, 27, 14, 51, 27)))
+
+      expect(field.to_h).to include("value" => "2026-05-27T14:51:27", "step" => "any")
+    end
+  end
+
   # What post_autosave.js reads from the page, and where it writes.
   describe "what the page tells the autosave script" do
     it "is where to send it, and which version of the post it starts from" do
@@ -75,7 +113,7 @@ RSpec.describe "the post editor" do
 
       get edit_admin_post_path(post)
 
-      expect(post_form["data-autosave-url"]).to eq(admin_post_autosave_path(post_id: post.id, based_on: post.updated_at.iso8601(6)))
+      expect(post_form["data-autosave-url"]).to eq(admin_post_autosave_path(post_id: post.id, based_on: post.updated_at.iso8601(6), time_zone: "UTC"))
       expect(post_form.to_h).to include("data-autosave-kept" => "[]", "data-autosave-live" => "true")
       expect(post_form["data-autosave-address"]).to be_nil
       expect(page.at_css("[data-autosave-note]").text).to eq("")
@@ -86,7 +124,7 @@ RSpec.describe "the post editor" do
       get new_admin_post_path
 
       token = page.at_css("[name=autosave]")["value"]
-      expect(post_form.to_h).to include("data-autosave-url" => admin_post_autosave_path(token: token),
+      expect(post_form.to_h).to include("data-autosave-url" => admin_post_autosave_path(token: token, time_zone: "UTC"),
                                         "data-autosave-address" => new_admin_post_path(autosave: token))
       expect(post_form["data-autosave-live"]).to be_nil
     end

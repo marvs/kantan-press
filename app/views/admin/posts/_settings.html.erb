@@ -20,7 +20,14 @@
 
     <div class="field">
       <%= form.label :published_at, "Publish date" %>
-      <%= form.datetime_field :published_at, class: "control" %>
+      <%# step, or a browser refuses each time without the seconds of the saved one. %>
+      <%= form.datetime_field :published_at, class: "control", step: "any", aria: { describedby: "post_published_at_hint" } %>
+      <p class="hint" id="post_published_at_hint">
+        Date and time in <%= zone_place %>.
+        <% unless KantanPress::Config.site_setting(:time_zone) %>
+          Choose your time zone in <%= link_to "Settings", admin_settings_path %>.
+        <% end %>
+      </p>
     </div>
 
     <div class="field">

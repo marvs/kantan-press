@@ -17,12 +17,18 @@
   // Gutenberg's media upload contract: a FileList plus two callbacks. Each file
   // is POSTed to Rails, which pushes it to the object store and returns a
   // record the image block understands.
+  //
+  // Until then the text has an empty place for the image, and a save would keep
+  // that. So form.uploads counts them: post_autosave.js waits for the last one.
   function mediaUpload(options) {
     var files = Array.prototype.slice.call(options.filesList || []);
+    var textarea = document.getElementById("post_content");
+    var form = textarea.form;
 
     files.forEach(function (file) {
       var body = new FormData();
       body.append("file", file);
+      form.uploads = (form.uploads || 0) + 1;
 
       fetch("/admin/media_items/upload", {
         method: "POST",
@@ -30,27 +36,40 @@
         body: body,
       })
         .then(function (response) {
-          if (!response.ok) {
-            return response.json().then(
-              function (payload) {
-                throw new Error(payload.error || "Upload failed (" + response.status + ")");
-              },
-              function () {
-                throw new Error("Upload failed (" + response.status + ")");
-              }
-            );
-          }
-          return response.json();
+          if (response.ok) return response.json();
+          return response.json().catch(function () { return {}; }).then(function (answer) {
+            throw new Error(answer.error || "The server had an error. Try again in a moment.");
+          });
+        }, function () {
+          throw new Error("The server does not answer. Try again in a moment.");
         })
         .then(function (media) {
           options.onFileChange([media]);
+          return written(textarea, media.url);
         })
         .catch(function (error) {
           // A block passes the reason on to a list of notices that the library
           // never puts on the page, so the author learns it here.
           window.alert(file.name + " was not uploaded. " + error.message);
           if (options.onError) options.onError(error.message);
+        })
+        .then(function () {
+          form.uploads -= 1;
+          form.dispatchEvent(new CustomEvent("post:uploaded"));
         });
+    });
+  }
+
+  // The editor puts the image into the field a moment after it has the answer.
+  // Not every block does, so this does not wait for ever.
+  function written(textarea, address) {
+    var until = Date.now() + 1000;
+
+    return new Promise(function (resolve) {
+      (function look() {
+        if (textarea.value.includes(address) || Date.now() > until) return resolve();
+        setTimeout(look, 20);
+      })();
     });
   }
 

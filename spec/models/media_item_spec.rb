@@ -35,6 +35,14 @@ RSpec.describe MediaItem do
       expect(item("2025/13/photo.png", created_at: Time.utc(2026, 6, 15)).month).to eq(Date.new(2026, 6))
       expect(create(:media_item, key: "photo.png", created_at: Time.utc(2026, 6, 15)).month).to eq(Date.new(2026, 6))
     end
+
+    # The order of the list reads the same date in SQL, which knows only UTC. In
+    # the site's own time zone, July would stand among the files of June.
+    it "is the month that the order goes by, in any time zone" do
+      Time.use_zone("Asia/Manila") do
+        expect(create(:media_item, key: "photo.png", created_at: Time.utc(2026, 6, 30, 20)).month).to eq(Date.new(2026, 6))
+      end
+    end
   end
 
   describe "#dimensions" do

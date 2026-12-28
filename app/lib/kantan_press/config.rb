@@ -58,6 +58,20 @@ module KantanPress
       site_setting(:publish_new_comments) == "1"
     end
 
+    # The zone that dates are shown in and publish times are typed in, as an
+    # ActiveSupport::TimeZone. Checked here as well as in the settings form: ENV
+    # never goes through the form, and a name can be gone from the next version
+    # of the server's time zone data. Every page needs a zone, so one that the
+    # server does not know counts as none.
+    def time_zone
+      ActiveSupport::TimeZone[SiteSetting.get(:time_zone).to_s] || default_time_zone
+    end
+
+    # The zone of a site whose owner chose none.
+    def default_time_zone
+      ActiveSupport::TimeZone[setting(:time_zone).to_s] || ActiveSupport::TimeZone["UTC"]
+    end
+
     def site_setting(name)
       SiteSetting.get(name).presence || setting(name).presence
     end
