@@ -1,11 +1,12 @@
 # Kantan Press
 
-Kantan Press is a small blog engine for moving a WordPress site to Rails. It
-imports a WordPress export, copies the images, and keeps old URLs working,
-either at the same address or through a redirect. Posts stay in WordPress's
-block format, and you edit them in the same block editor.
+**Escape WordPress bloat without rewriting your content or breaking your links.**
 
-It runs on Rails 8.1 and SQLite, and deploys to a single server with Kamal.
+Kantan Press is a lightweight, self-hosted blog engine built on Rails 8.1 and SQLite. Import your WordPress XML export, mirror your images to S3 or R2, and keep every existing URL alive—all while continuing to write in the familiar Gutenberg block editor.
+
+* **Zero migration headaches:** Keeps your original WordPress block markup, slugs, and `/?p=123` redirects intact.
+* **Modern, minimal stack:** Runs on Rails 8.1 + SQLite with **no JavaScript build step**.
+* **Single-command deploys:** Ships to any VPS out of the box with Kamal.
 
 ## Features
 
